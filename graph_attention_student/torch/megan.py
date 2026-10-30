@@ -799,7 +799,7 @@ class Megan(MveMixin, AbstractGraphModel):
         self.lay_act_final = nn.Identity()
                 
         # ~ regression mean
-        self.n_samples = torch.ones((1, ))
+        self.n_samples = torch.zeros((1, ))
         self.running_mean = torch.zeros((final_units[-1], ))
         self.regression_reference = torch.nn.Parameter(
             torch.zeros((final_units[-1], )),
@@ -1160,8 +1160,11 @@ class Megan(MveMixin, AbstractGraphModel):
             batch_size_ = torch.amax(data.batch) + 1
             batch_mean = torch.mean(out_true, dim=0)
             
-            self.running_mean += (batch_mean - self.running_mean) * (batch_size_ / self.n_samples)
+            # The count has to include the current batch before it weights the update. The update
+            # used to come first, with the count starting at one, so the first batch set the
+            # reference to batch_size times the batch mean.
             self.n_samples += batch_size_
+            self.running_mean += (batch_mean - self.running_mean) * (batch_size_ / self.n_samples)
             
             self.regression_reference.data.copy_(self.running_mean)
         
