@@ -91,7 +91,7 @@ class AbstractGraphModel(pl.LightningModule):
     
     def forward_graphs(self,
                        graphs: List[tv.GraphDict],
-                       batch_size: int = 1_000,
+                       batch_size: int = 256,
                        ) -> List[dict]:
         """
         Given a list ``graphs`` of graph dict objects, this method runs the forward pass of the model for 
