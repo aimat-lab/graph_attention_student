@@ -181,6 +181,43 @@ def test_megan_classification_explanation_training_works(num_graphs, node_dim, e
     trainer.fit(model, train_dataloaders=loader)
 
 
+def test_megan_cross_entropy_classification_loss():
+    """
+    With classification_loss='cross_entropy', the prediction loss is the plain cross-entropy of the
+    logits against the one-hot targets, training works with the redesigned co-training objective,
+    and the option survives saving and loading. The default stays the evidential loss.
+    """
+    graphs = get_mock_graphs(num=40, num_node_attributes=10, num_edge_attributes=4)
+    targets = [[1, 0], [0, 1]]
+    for graph in graphs:
+        graph['graph_labels'] = np.array(random.choice(targets), dtype=float)
+    data_list = data_list_from_graphs(graphs)
+    loader = DataLoader(data_list, batch_size=8, shuffle=False)
+
+    kwargs = dict(node_dim=10, edge_dim=4, units=[16, 16], num_channels=2, importance_units=[],
+                  importance_factor=1.0, prediction_mode='classification',
+                  importance_mode='classification', final_units=[16, 2])
+    assert Megan(**kwargs).classification_loss == 'evidential'
+    model = Megan(**kwargs, classification_loss='cross_entropy',
+                  explanation_objective='difference_margin', difference_margin_scale=1.0,
+                  rdt_factor=1.0, rdt_ramp=0.0, polar_factor=0.3, spread_factor=0.5)
+
+    batch = next(iter(loader))
+    info = model(batch)
+    expected = torch.nn.functional.cross_entropy(info['graph_output'], batch.y.view(-1, 2))
+    actual = model.loss_pred(info['graph_output'], batch.y.view(-1, 2)).mean()
+    assert torch.isclose(actual, expected)
+
+    trainer = pl.Trainer(max_epochs=2, accelerator='cpu', logger=False,
+                         enable_checkpointing=False, enable_progress_bar=False)
+    trainer.fit(model, train_dataloaders=loader)
+
+    with tempfile.TemporaryDirectory() as path:
+        model.save(os.path.join(path, 'model.ckpt'))
+        loaded = Megan.load(os.path.join(path, 'model.ckpt'))
+    assert loaded.classification_loss == 'cross_entropy'
+
+
 @pytest.mark.parametrize('num_graphs, node_dim, edge_dim', [
     (100, 10, 4),
 ])

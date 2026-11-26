@@ -574,6 +574,10 @@ def train_model(e: Experiment,
         final_units=e.FINAL_UNITS,
         output_norm=e.OUTPUT_NORM,
         label_smoothing=e.LABEL_SMOOTHING,
+        # Looked up defensively like the redesign options below: sub-experiments that do not
+        # define it keep the evidential loss.
+        classification_loss=(e.CLASSIFICATION_LOSS
+                             if 'CLASSIFICATION_LOSS' in e.parameters else 'evidential'),
         num_channels=e.NUM_CHANNELS,
         importance_factor=e.IMPORTANCE_FACTOR,
         importance_offset=e.IMPORTANCE_OFFSET,

@@ -282,6 +282,7 @@ class Megan(MveMixin, AbstractGraphModel):
                  class_weights: t.Optional[list] = None,
                  output_norm: t.Optional[float] = None,
                  label_smoothing: float = 0.0,
+                 classification_loss: str = 'evidential',
                  # training-related
                  learning_rate: float = 1e-3,
                  lr_scheduler: Optional[str] = None,
@@ -522,6 +523,13 @@ class Megan(MveMixin, AbstractGraphModel):
         self.final_untis = final_units
         self.output_norm = output_norm
         self.label_smoothing = label_smoothing
+        # :attr classification_loss:
+        #       The prediction loss for classification: 'evidential', the default since April 2024,
+        #       or 'cross_entropy', the plain cross-entropy of the logits against the (possibly
+        #       label-smoothed) one-hot targets.
+        if classification_loss not in ('evidential', 'cross_entropy'):
+            raise ValueError(f'unknown classification loss "{classification_loss}"')
+        self.classification_loss = classification_loss
         
         self.learning_rate = learning_rate
         self.lr_scheduler = lr_scheduler
@@ -565,6 +573,7 @@ class Megan(MveMixin, AbstractGraphModel):
             'regression_reference':     regression_reference,
             'regression_margin':        regression_margin,
             'label_smoothing':          label_smoothing,
+            'classification_loss':      classification_loss,
             'class_weights':            class_weights,
             'output_norm':              output_norm,
             # Saved with the checkpoint so a reloaded model reconstructs the same explanation
@@ -849,10 +858,16 @@ class Megan(MveMixin, AbstractGraphModel):
             #     weight=torch.tensor(class_weights) if class_weights is not None else None,
             #     reduction='none',
             # )
-            self.loss_pred = EvidentialLoss(
-                num_classes=self.out_dim,
-                reduction='none',
-            )
+            if self.classification_loss == 'cross_entropy':
+                self.loss_pred = nn.CrossEntropyLoss(
+                    weight=torch.tensor(class_weights) if class_weights is not None else None,
+                    reduction='none',
+                )
+            else:
+                self.loss_pred = EvidentialLoss(
+                    num_classes=self.out_dim,
+                    reduction='none',
+                )
             
         elif self.prediction_mode == 'bce':
             # 14.06.24
