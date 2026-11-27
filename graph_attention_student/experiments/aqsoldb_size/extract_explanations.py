@@ -36,6 +36,11 @@ ARMS = {
     # the residual model with DIFFERENCE_MARGIN_SCALE 4 and 2 instead of 8
     'residual__m4': {'target_mode': 'residual', 'column': 'residual'},
     'residual__m2': {'target_mode': 'residual', 'column': 'residual'},
+    # two more seeds at scale 2, and scale 1 and 0.5
+    'residual__m2__s43': {'target_mode': 'residual', 'column': 'residual'},
+    'residual__m2__s44': {'target_mode': 'residual', 'column': 'residual'},
+    'residual__m1': {'target_mode': 'residual', 'column': 'residual'},
+    'residual__m05': {'target_mode': 'residual', 'column': 'residual'},
 }
 
 
