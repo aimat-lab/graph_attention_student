@@ -235,6 +235,8 @@ class Megan(MveMixin, AbstractGraphModel):
                  regression_reference: float = 0.0,
                  regression_margin: float = 0.0,
                  regression_split: t.Optional[float] = None,
+                 graph_attr_dim: int = 0,
+                 graph_attr_mode: t.Literal['concat', 'offset'] = 'concat',
                  sparsity_factor: float = 0.0,
                  # ~ explanation loss redesign
                  # These defaults reproduce the original behaviour, so an experiment that does not
@@ -333,6 +335,18 @@ class Megan(MveMixin, AbstractGraphModel):
         #       are treated as having no evidence, and the difference_margin objective then pushes
         #       both of their channels towards zero.
         self.regression_split = regression_split
+        # :attr graph_attr_dim:
+        #       Number of graph-level input features per graph (data.graph_attr, shape (B, D)), for
+        #       example the standardised size of a molecule. 0 (the default) is the original model.
+        #       The features never pass through the node masks: they are neither explained nor
+        #       ablated, so a channel ablation leaves them intact.
+        # :attr graph_attr_mode:
+        #       'concat' appends them to the input of the final dense layers, next to the pooled
+        #       channel embeddings, so the network can condition on them (including interactions
+        #       with the channels). 'offset' adds a small separate network of them to the output,
+        #       a purely additive path that cannot interact with the channels.
+        self.graph_attr_dim = graph_attr_dim
+        self.graph_attr_mode = graph_attr_mode
         self.sparsity_factor = sparsity_factor
         # :attr explanation_objective:
         #       'pooled_bce' is the original: drive a per-channel SUM of importances to a constant
@@ -561,6 +575,8 @@ class Megan(MveMixin, AbstractGraphModel):
             'regression_reference':     regression_reference,
             'regression_margin':        regression_margin,
             'regression_split':         regression_split,
+            'graph_attr_dim':           graph_attr_dim,
+            'graph_attr_mode':          graph_attr_mode,
             'label_smoothing':          label_smoothing,
             'class_weights':            class_weights,
             'output_norm':              output_norm,
@@ -734,6 +750,8 @@ class Megan(MveMixin, AbstractGraphModel):
         
         self.dense_layers = nn.ModuleList()
         prev_features = self.embedding_dim * num_channels
+        if graph_attr_dim > 0 and graph_attr_mode == 'concat':
+            prev_features += graph_attr_dim
         # self.lay_dense_norm = nn.BatchNorm1d(prev_features, momentum=bn_momentum)
         for c, num_features in enumerate(final_units, start=1):
             
@@ -756,7 +774,18 @@ class Megan(MveMixin, AbstractGraphModel):
         # as the main output of the model. For a classification task, for example, this is the number 
         # of possible classes.
         self.target_dim: int = final_units[-1]
-            
+
+        # The additive size path of graph_attr_mode 'offset'. Its last layer starts at zero, so the
+        # model begins as the original one and has to earn any use of the features.
+        if graph_attr_dim > 0 and graph_attr_mode == 'offset':
+            self.lay_graph_offset = nn.Sequential(
+                nn.Linear(graph_attr_dim, 32),
+                nn.SiLU(),
+                nn.Linear(32, final_units[-1]),
+            )
+            nn.init.zeros_(self.lay_graph_offset[-1].weight)
+            nn.init.zeros_(self.lay_graph_offset[-1].bias)
+
         self.lay_act = nn.SiLU()
         
         self.lay_mask_expansion = MaskExpansionLayer()
@@ -1104,7 +1133,16 @@ class Megan(MveMixin, AbstractGraphModel):
         graph_embedding = torch.stack(graph_embedding_channels, dim=-1)
         
         # output: (B, D * K)
-        output = torch.cat(graph_embedding_channels, dim=-1)
+        graph_attr = None
+        output_inputs = list(graph_embedding_channels)
+        if self.graph_attr_dim > 0:
+            graph_attr = getattr(data, 'graph_attr', None)
+            assert graph_attr is not None, (
+                'this model has graph_attr_dim > 0, so every graph needs "graph_attributes"')
+            graph_attr = graph_attr.to(node_input.dtype)
+            if self.graph_attr_mode == 'concat':
+                output_inputs.append(graph_attr)
+        output = torch.cat(output_inputs, dim=-1)
         
         # ~ final prediction network
         # At the end of the projection step, the result is a set of K D-dimensional graph embedding 
@@ -1121,7 +1159,11 @@ class Megan(MveMixin, AbstractGraphModel):
             
         # output: (B, O)
         output = self.dense_layers[-1](output)
-        
+
+        # The purely additive size path of graph_attr_mode 'offset'.
+        if graph_attr is not None and self.graph_attr_mode == 'offset':
+            output = output + self.lay_graph_offset(graph_attr)
+
         # We basically want to use the regression reference as a preset for the output 
         # bias of the prediction.
         if self.prediction_mode == 'regression':

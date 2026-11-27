@@ -56,6 +56,16 @@ TARGET_COLUMN_NAMES: List[str] = ['logs']
 TARGET_MODE: str = 'logs'
 DATASET_TYPE: str = 'regression'
 NUM_CLASSES: Optional[int] = None
+# == GRAPH-LEVEL INPUT ==
+# :param GRAPH_ATTR_COLUMNS: CSV columns fed to the model as graph-level inputs, standardised with the
+#       mean and std of the training split (written to graph_attr_stats.json). Empty: the original model.
+GRAPH_ATTR_COLUMNS: List[str] = []
+# :param GRAPH_ATTR_DIM: must equal len(GRAPH_ATTR_COLUMNS); a parameter of its own because the
+#       model constructor of the base experiment looks it up by name.
+GRAPH_ATTR_DIM: int = 0
+# :param GRAPH_ATTR_MODE: 'concat' (appended to the input of the final dense layers) or 'offset'
+#       (an additive size-only path). See Megan.graph_attr_mode.
+GRAPH_ATTR_MODE: str = 'concat'
 # Both are informational only: the split is read from SPLIT_PATH.
 NUM_TEST: t.Union[int, float] = 1000
 NUM_VAL: t.Union[int, float] = 0.1
@@ -161,6 +171,34 @@ def train_test_split(e: Experiment,
     )
     e.log(f'using the fixed split from {e.SPLIT_PATH}')
     return list(train), list(val), list(test)
+
+
+@experiment.hook('after_dataset', default=False, replace=True)
+def attach_graph_attributes(e: Experiment, index_data_map: dict) -> None:
+    """
+    Attach the GRAPH_ATTR_COLUMNS of the CSV to every graph as its graph-level input features,
+    standardised with the training split only (the same statistics are written next to the results
+    so that analysis scripts can rebuild the inputs).
+    """
+    if not e.GRAPH_ATTR_COLUMNS:
+        return
+    assert e.GRAPH_ATTR_DIM == len(e.GRAPH_ATTR_COLUMNS), 'GRAPH_ATTR_DIM must match GRAPH_ATTR_COLUMNS'
+
+    columns = list(e.GRAPH_ATTR_COLUMNS)
+    df = pd.read_csv(e.CSV_FILE_PATH).set_index('index')
+    with open(e.SPLIT_PATH) as file:
+        train = json.load(file)['train']
+    mean = df.loc[train, columns].mean().to_numpy()
+    std = df.loc[train, columns].std().to_numpy()
+
+    for index, data in index_data_map.items():
+        z = (df.loc[index, columns].to_numpy(dtype=float) - mean) / std
+        data['metadata']['graph']['graph_attributes'] = z.astype(np.float32)
+
+    e.commit_json('graph_attr_stats.json', {
+        'columns': columns, 'mean': mean.tolist(), 'std': std.tolist(), 'mode': e.GRAPH_ATTR_MODE,
+    })
+    e.log(f'attached graph-level inputs {columns} (mode {e.GRAPH_ATTR_MODE}) to {len(index_data_map)} graphs')
 
 
 def _regression_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict:

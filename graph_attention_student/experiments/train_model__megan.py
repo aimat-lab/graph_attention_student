@@ -891,6 +891,12 @@ def train_model(e: Experiment,
         fidelity_factor=e.FIDELITY_FACTOR,
         regression_reference=e.REGRESSION_REFERENCE,
         regression_margin=e.REGRESSION_MARGIN,
+        # Optional graph-level input features (see Megan.graph_attr_dim). Looked up defensively like
+        # the knobs below: an experiment that defines none of these trains the original model.
+        graph_attr_dim=(e.GRAPH_ATTR_DIM
+                        if 'GRAPH_ATTR_DIM' in e.parameters else 0),
+        graph_attr_mode=(e.GRAPH_ATTR_MODE
+                         if 'GRAPH_ATTR_MODE' in e.parameters else 'concat'),
         # The 1.6.0 explanation-objective redesign was wired into vgd_torch__megan.py only,
         # so this CSV-based training path could not reach it: setting RDT_FACTOR in a
         # sub-experiment here silently did nothing, because the value never reached the

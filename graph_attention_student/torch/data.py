@@ -80,7 +80,13 @@ def data_from_graph(graph: tv.GraphDict,
     # model training.
     if 'graph_weight' in graph:
         data.train_weight = torch.tensor(graph['graph_weight'], dtype=dtype)
-    
+
+    # Optional graph-level input features, for example the size of the molecule. Stored with a
+    # leading dimension of 1 so that batching concatenates them to (B, D), one row per graph. Only
+    # a model constructed with graph_attr_dim > 0 reads them (see Megan.graph_attr_dim).
+    if 'graph_attributes' in graph:
+        data.graph_attr = torch.tensor(graph['graph_attributes'], dtype=dtype).reshape(1, -1)
+
     return data
 
 
