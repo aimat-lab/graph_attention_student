@@ -16,7 +16,9 @@
    "rho_n_mean_ch0": 0.5741866550672402,
    "rho_n_net_contribution": -0.38074897829368753,
    "ch1_atoms_small": 0.8489569780553388,
-   "ch1_atoms_large": 0.1790142670020616
+   "ch1_atoms_large": 0.1790142670020616,
+   "empty_masks_val": 0.009186351706036745,
+   "empty_masks_val_large": 0.005235602094240838
   },
   {
    "arm": "normal",
@@ -34,7 +36,9 @@
    "rho_n_mean_ch0": 0.5650228526936317,
    "rho_n_net_contribution": -0.49434398793130413,
    "ch1_atoms_small": 0.8903569260126636,
-   "ch1_atoms_large": 0.23674076406123098
+   "ch1_atoms_large": 0.23674076406123098,
+   "empty_masks_val": 0.0013123359580052493,
+   "empty_masks_val_large": 0.0
   },
   {
    "arm": "normal",
@@ -52,7 +56,9 @@
    "rho_n_mean_ch0": 0.5607423257059118,
    "rho_n_net_contribution": -0.3725779270339282,
    "ch1_atoms_small": 0.8657732674126116,
-   "ch1_atoms_large": 0.21386172455249783
+   "ch1_atoms_large": 0.21386172455249783,
+   "empty_masks_val": 0.0026246719160104987,
+   "empty_masks_val_large": 0.005235602094240838
   },
   {
    "arm": "residual",
@@ -70,7 +76,9 @@
    "rho_n_mean_ch0": 0.012426763824621176,
    "rho_n_net_contribution": -0.03130656907159295,
    "ch1_atoms_small": 0.5168444791395611,
-   "ch1_atoms_large": 0.35764630599900876
+   "ch1_atoms_large": 0.35764630599900876,
+   "empty_masks_val": 0.05249343832020997,
+   "empty_masks_val_large": 0.041884816753926704
   },
   {
    "arm": "residual",
@@ -88,7 +96,9 @@
    "rho_n_mean_ch0": 0.06284995940224543,
    "rho_n_net_contribution": -0.061706069171105146,
    "ch1_atoms_small": 0.5938025847861913,
-   "ch1_atoms_large": 0.40508459195393837
+   "ch1_atoms_large": 0.40508459195393837,
+   "empty_masks_val": 0.04330708661417323,
+   "empty_masks_val_large": 0.05235602094240838
   },
   {
    "arm": "residual",
@@ -106,7 +116,69 @@
    "rho_n_mean_ch0": 0.04799625371753438,
    "rho_n_net_contribution": -0.03177132741362706,
    "ch1_atoms_small": 0.5309935814034175,
-   "ch1_atoms_large": 0.36618853738561163
+   "ch1_atoms_large": 0.36618853738561163,
+   "empty_masks_val": 0.014435695538057743,
+   "empty_masks_val_large": 0.015706806282722512
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "val_r2": 0.8427624580458819,
+   "val_mae": 0.5953185252740739,
+   "test_r2": 0.8438669128387479,
+   "test_mae": 0.6432005711528924,
+   "test_rmse": 0.9227695021125415,
+   "diag_val": "PASS",
+   "diag_test": "PASS",
+   "auc_val": 0.8641,
+   "auc_test": 0.8731,
+   "rho_n_mean_ch1": -0.13131527072317256,
+   "rho_n_mean_ch0": 0.009622818137997532,
+   "rho_n_net_contribution": -0.06311170921489018,
+   "ch1_atoms_small": 0.5122387024026368,
+   "ch1_atoms_large": 0.34734344356000824,
+   "empty_masks_val": 0.03543307086614173,
+   "empty_masks_val_large": 0.03664921465968586
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "val_r2": 0.8513826209910264,
+   "val_mae": 0.5923439198573919,
+   "test_r2": 0.8374101599212722,
+   "test_mae": 0.6430383963406407,
+   "test_rmse": 0.9416563967842978,
+   "diag_val": "PASS",
+   "diag_test": "PASS",
+   "auc_val": 0.86975,
+   "auc_test": 0.87535,
+   "rho_n_mean_ch1": -0.14247594034216246,
+   "rho_n_mean_ch0": 0.0784545491622254,
+   "rho_n_net_contribution": -0.05169934530101494,
+   "ch1_atoms_small": 0.5559155173909273,
+   "ch1_atoms_large": 0.41397669237313767,
+   "empty_masks_val": 0.03412073490813648,
+   "empty_masks_val_large": 0.04712041884816754
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "val_r2": 0.8447614960651265,
+   "val_mae": 0.5942716249809099,
+   "test_r2": 0.8486377412835988,
+   "test_mae": 0.6310635600180862,
+   "test_rmse": 0.90856197947283,
+   "diag_val": "PASS",
+   "diag_test": "PASS",
+   "auc_val": 0.86805,
+   "auc_test": 0.8846499999999999,
+   "rho_n_mean_ch1": -0.13959700860187327,
+   "rho_n_mean_ch0": 0.06340281465196164,
+   "rho_n_net_contribution": -0.07646604349433579,
+   "ch1_atoms_small": 0.5178397952988117,
+   "ch1_atoms_large": 0.36591167239081196,
+   "empty_masks_val": 0.028871391076115485,
+   "empty_masks_val_large": 0.04712041884816754
   }
  ],
  "stability": {
@@ -120,6 +192,11 @@
    0.7205231350575861,
    0.7104630028229618
   ],
+  "residual_in_concat vs residual_in_concat (other seed)": [
+   0.7537542683715535,
+   0.7565585795822718,
+   0.7411275273156532
+  ],
   "normal vs residual": [
    0.4111789119633583,
    0.4431038940307425,
@@ -130,6 +207,1182 @@
    0.41029713507057247,
    0.4397197804158304,
    0.4522602524383328
+  ],
+  "normal vs residual_in_concat": [
+   0.44502514945958044,
+   0.44672893801389174,
+   0.4241508773356273,
+   0.4152007762030425,
+   0.4267537701743092,
+   0.397917118467791,
+   0.4501549183885959,
+   0.45669312141841495,
+   0.43765158243194663
+  ],
+  "residual vs residual_in_concat": [
+   0.7692067097720106,
+   0.7262059828837443,
+   0.7468988661222055,
+   0.7537607359629426,
+   0.7757320379192548,
+   0.7289959608313952,
+   0.744140001956339,
+   0.7165422943109239,
+   0.7771945316782715
   ]
- }
+ },
+ "class_shares": [
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "C_aliph_nonpolar",
+   "bin": "<=9",
+   "pos": 0.7898089171974523,
+   "neg": 0.15605095541401273
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "C_aliph_nonpolar",
+   "bin": "10-14",
+   "pos": 0.4187116564417178,
+   "neg": 0.4432515337423313
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "C_aliph_nonpolar",
+   "bin": "15-19",
+   "pos": 0.19904458598726116,
+   "neg": 0.5031847133757962
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "C_aliph_nonpolar",
+   "bin": ">=20",
+   "pos": 0.05609973285841496,
+   "neg": 0.7008014247551202
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "C_aromatic",
+   "bin": "<=9",
+   "pos": 0.6186440677966102,
+   "neg": 0.11016949152542373
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "C_aromatic",
+   "bin": "10-14",
+   "pos": 0.4143222506393862,
+   "neg": 0.28005115089514065
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "C_aromatic",
+   "bin": "15-19",
+   "pos": 0.14695077149155034,
+   "neg": 0.45113886847905954
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "C_aromatic",
+   "bin": ">=20",
+   "pos": 0.05471803461753211,
+   "neg": 0.6286990508096035
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "C_next_to_hetero",
+   "bin": "<=9",
+   "pos": 0.9629629629629629,
+   "neg": 0.011111111111111112
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "C_next_to_hetero",
+   "bin": "10-14",
+   "pos": 0.7932816537467701,
+   "neg": 0.10077519379844961
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "C_next_to_hetero",
+   "bin": "15-19",
+   "pos": 0.539179104477612,
+   "neg": 0.2798507462686567
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "C_next_to_hetero",
+   "bin": ">=20",
+   "pos": 0.4005167958656331,
+   "neg": 0.43281653746770027
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "hetero",
+   "bin": "<=9",
+   "pos": 0.8994565217391305,
+   "neg": 0.06521739130434782
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "hetero",
+   "bin": "10-14",
+   "pos": 0.6814404432132964,
+   "neg": 0.20637119113573407
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "hetero",
+   "bin": "15-19",
+   "pos": 0.41838649155722324,
+   "neg": 0.42870544090056284
+  },
+  {
+   "arm": "normal",
+   "seed": 42,
+   "cls": "hetero",
+   "bin": ">=20",
+   "pos": 0.2674698795180723,
+   "neg": 0.5879518072289157
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "C_aliph_nonpolar",
+   "bin": "<=9",
+   "pos": 0.821656050955414,
+   "neg": 0.15605095541401273
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "C_aliph_nonpolar",
+   "bin": "10-14",
+   "pos": 0.47699386503067487,
+   "neg": 0.4125766871165644
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "C_aliph_nonpolar",
+   "bin": "15-19",
+   "pos": 0.27388535031847133,
+   "neg": 0.482484076433121
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "C_aliph_nonpolar",
+   "bin": ">=20",
+   "pos": 0.10418521816562779,
+   "neg": 0.7123775601068566
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "C_aromatic",
+   "bin": "<=9",
+   "pos": 0.7542372881355932,
+   "neg": 0.1016949152542373
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "C_aromatic",
+   "bin": "10-14",
+   "pos": 0.5677749360613811,
+   "neg": 0.27237851662404094
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "C_aromatic",
+   "bin": "15-19",
+   "pos": 0.24540778839088906,
+   "neg": 0.4805290227773696
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "C_aromatic",
+   "bin": ">=20",
+   "pos": 0.08319374651032943,
+   "neg": 0.672250139586823
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "C_next_to_hetero",
+   "bin": "<=9",
+   "pos": 0.9851851851851852,
+   "neg": 0.011111111111111112
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "C_next_to_hetero",
+   "bin": "10-14",
+   "pos": 0.8708010335917312,
+   "neg": 0.09819121447028424
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "C_next_to_hetero",
+   "bin": "15-19",
+   "pos": 0.6119402985074627,
+   "neg": 0.2667910447761194
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "C_next_to_hetero",
+   "bin": ">=20",
+   "pos": 0.44573643410852715,
+   "neg": 0.40568475452196384
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "hetero",
+   "bin": "<=9",
+   "pos": 0.9184782608695652,
+   "neg": 0.06521739130434782
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "hetero",
+   "bin": "10-14",
+   "pos": 0.7811634349030471,
+   "neg": 0.15096952908587258
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "hetero",
+   "bin": "15-19",
+   "pos": 0.4849906191369606,
+   "neg": 0.37617260787992496
+  },
+  {
+   "arm": "normal",
+   "seed": 43,
+   "cls": "hetero",
+   "bin": ">=20",
+   "pos": 0.3092369477911647,
+   "neg": 0.5534136546184739
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "C_aliph_nonpolar",
+   "bin": "<=9",
+   "pos": 0.7961783439490446,
+   "neg": 0.15286624203821655
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "C_aliph_nonpolar",
+   "bin": "10-14",
+   "pos": 0.4493865030674847,
+   "neg": 0.4371165644171779
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "C_aliph_nonpolar",
+   "bin": "15-19",
+   "pos": 0.25477707006369427,
+   "neg": 0.42197452229299365
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "C_aliph_nonpolar",
+   "bin": ">=20",
+   "pos": 0.07836153161175423,
+   "neg": 0.6829919857524488
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "C_aromatic",
+   "bin": "<=9",
+   "pos": 0.7627118644067796,
+   "neg": 0.07627118644067797
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "C_aromatic",
+   "bin": "10-14",
+   "pos": 0.5179028132992327,
+   "neg": 0.24808184143222506
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "C_aromatic",
+   "bin": "15-19",
+   "pos": 0.20720058780308598,
+   "neg": 0.4592211609110948
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "C_aromatic",
+   "bin": ">=20",
+   "pos": 0.07481853713009493,
+   "neg": 0.637074260189838
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "C_next_to_hetero",
+   "bin": "<=9",
+   "pos": 0.9851851851851852,
+   "neg": 0.011111111111111112
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "C_next_to_hetero",
+   "bin": "10-14",
+   "pos": 0.9147286821705426,
+   "neg": 0.041343669250646
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "C_next_to_hetero",
+   "bin": "15-19",
+   "pos": 0.625,
+   "neg": 0.1958955223880597
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "C_next_to_hetero",
+   "bin": ">=20",
+   "pos": 0.42764857881136953,
+   "neg": 0.3578811369509044
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "hetero",
+   "bin": "<=9",
+   "pos": 0.9375,
+   "neg": 0.04619565217391304
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "hetero",
+   "bin": "10-14",
+   "pos": 0.8213296398891967,
+   "neg": 0.1260387811634349
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "hetero",
+   "bin": "15-19",
+   "pos": 0.5075046904315197,
+   "neg": 0.34615384615384615
+  },
+  {
+   "arm": "normal",
+   "seed": 44,
+   "cls": "hetero",
+   "bin": ">=20",
+   "pos": 0.30120481927710846,
+   "neg": 0.5076305220883535
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "C_aliph_nonpolar",
+   "bin": "<=9",
+   "pos": 0.5222929936305732,
+   "neg": 0.2611464968152866
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "C_aliph_nonpolar",
+   "bin": "10-14",
+   "pos": 0.31901840490797545,
+   "neg": 0.299079754601227
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "C_aliph_nonpolar",
+   "bin": "15-19",
+   "pos": 0.35987261146496813,
+   "neg": 0.22929936305732485
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "C_aliph_nonpolar",
+   "bin": ">=20",
+   "pos": 0.26001780943900266,
+   "neg": 0.26179875333926983
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "C_aromatic",
+   "bin": "<=9",
+   "pos": 0.288135593220339,
+   "neg": 0.5
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "C_aromatic",
+   "bin": "10-14",
+   "pos": 0.16624040920716113,
+   "neg": 0.5332480818414322
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "C_aromatic",
+   "bin": "15-19",
+   "pos": 0.22556943423952977,
+   "neg": 0.4327700220426157
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "C_aromatic",
+   "bin": ">=20",
+   "pos": 0.17308766052484645,
+   "neg": 0.35399218313791175
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "C_next_to_hetero",
+   "bin": "<=9",
+   "pos": 0.7592592592592593,
+   "neg": 0.14814814814814814
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "C_next_to_hetero",
+   "bin": "10-14",
+   "pos": 0.6072351421188631,
+   "neg": 0.09560723514211886
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "C_next_to_hetero",
+   "bin": "15-19",
+   "pos": 0.6585820895522388,
+   "neg": 0.11194029850746269
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "C_next_to_hetero",
+   "bin": ">=20",
+   "pos": 0.6472868217054264,
+   "neg": 0.10594315245478036
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "hetero",
+   "bin": "<=9",
+   "pos": 0.657608695652174,
+   "neg": 0.2418478260869565
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "hetero",
+   "bin": "10-14",
+   "pos": 0.4487534626038781,
+   "neg": 0.3254847645429363
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "hetero",
+   "bin": "15-19",
+   "pos": 0.4971857410881801,
+   "neg": 0.2870544090056285
+  },
+  {
+   "arm": "residual",
+   "seed": 42,
+   "cls": "hetero",
+   "bin": ">=20",
+   "pos": 0.45943775100401607,
+   "neg": 0.24016064257028114
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "C_aliph_nonpolar",
+   "bin": "<=9",
+   "pos": 0.6019108280254777,
+   "neg": 0.24203821656050956
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "C_aliph_nonpolar",
+   "bin": "10-14",
+   "pos": 0.35276073619631904,
+   "neg": 0.2898773006134969
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "C_aliph_nonpolar",
+   "bin": "15-19",
+   "pos": 0.3964968152866242,
+   "neg": 0.22611464968152867
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "C_aliph_nonpolar",
+   "bin": ">=20",
+   "pos": 0.3027604630454141,
+   "neg": 0.28762243989314334
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "C_aromatic",
+   "bin": "<=9",
+   "pos": 0.3559322033898305,
+   "neg": 0.4491525423728814
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "C_aromatic",
+   "bin": "10-14",
+   "pos": 0.21227621483375958,
+   "neg": 0.5179028132992327
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "C_aromatic",
+   "bin": "15-19",
+   "pos": 0.25936811168258633,
+   "neg": 0.39456282145481264
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "C_aromatic",
+   "bin": ">=20",
+   "pos": 0.19821328866554996,
+   "neg": 0.32998324958123953
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "C_next_to_hetero",
+   "bin": "<=9",
+   "pos": 0.8407407407407408,
+   "neg": 0.10740740740740741
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "C_next_to_hetero",
+   "bin": "10-14",
+   "pos": 0.6770025839793282,
+   "neg": 0.06201550387596899
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "C_next_to_hetero",
+   "bin": "15-19",
+   "pos": 0.6996268656716418,
+   "neg": 0.08395522388059702
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "C_next_to_hetero",
+   "bin": ">=20",
+   "pos": 0.6589147286821705,
+   "neg": 0.09948320413436693
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "hetero",
+   "bin": "<=9",
+   "pos": 0.7418478260869565,
+   "neg": 0.18206521739130435
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "hetero",
+   "bin": "10-14",
+   "pos": 0.5346260387811634,
+   "neg": 0.2562326869806094
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "hetero",
+   "bin": "15-19",
+   "pos": 0.5450281425891182,
+   "neg": 0.24296435272045028
+  },
+  {
+   "arm": "residual",
+   "seed": 43,
+   "cls": "hetero",
+   "bin": ">=20",
+   "pos": 0.4987951807228916,
+   "neg": 0.19678714859437751
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "C_aliph_nonpolar",
+   "bin": "<=9",
+   "pos": 0.5222929936305732,
+   "neg": 0.27070063694267515
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "C_aliph_nonpolar",
+   "bin": "10-14",
+   "pos": 0.294478527607362,
+   "neg": 0.40337423312883436
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "C_aliph_nonpolar",
+   "bin": "15-19",
+   "pos": 0.32643312101910826,
+   "neg": 0.2914012738853503
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "C_aliph_nonpolar",
+   "bin": ">=20",
+   "pos": 0.26981300089047194,
+   "neg": 0.29385574354407834
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "C_aromatic",
+   "bin": "<=9",
+   "pos": 0.2796610169491525,
+   "neg": 0.5423728813559322
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "C_aromatic",
+   "bin": "10-14",
+   "pos": 0.18925831202046037,
+   "neg": 0.5869565217391305
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "C_aromatic",
+   "bin": "15-19",
+   "pos": 0.22850844966936076,
+   "neg": 0.5106539309331374
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "C_aromatic",
+   "bin": ">=20",
+   "pos": 0.175321049692909,
+   "neg": 0.4316024567280849
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "C_next_to_hetero",
+   "bin": "<=9",
+   "pos": 0.8111111111111111,
+   "neg": 0.12962962962962962
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "C_next_to_hetero",
+   "bin": "10-14",
+   "pos": 0.661498708010336,
+   "neg": 0.13695090439276486
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "C_next_to_hetero",
+   "bin": "15-19",
+   "pos": 0.7238805970149254,
+   "neg": 0.09701492537313433
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "C_next_to_hetero",
+   "bin": ">=20",
+   "pos": 0.661498708010336,
+   "neg": 0.09560723514211886
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "hetero",
+   "bin": "<=9",
+   "pos": 0.6875,
+   "neg": 0.24456521739130435
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "hetero",
+   "bin": "10-14",
+   "pos": 0.48753462603878117,
+   "neg": 0.314404432132964
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "hetero",
+   "bin": "15-19",
+   "pos": 0.5412757973733584,
+   "neg": 0.2870544090056285
+  },
+  {
+   "arm": "residual",
+   "seed": 44,
+   "cls": "hetero",
+   "bin": ">=20",
+   "pos": 0.4795180722891566,
+   "neg": 0.2281124497991968
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "C_aliph_nonpolar",
+   "bin": "<=9",
+   "pos": 0.46178343949044587,
+   "neg": 0.3471337579617834
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "C_aliph_nonpolar",
+   "bin": "10-14",
+   "pos": 0.25766871165644173,
+   "neg": 0.5260736196319018
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "C_aliph_nonpolar",
+   "bin": "15-19",
+   "pos": 0.29936305732484075,
+   "neg": 0.4156050955414013
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "C_aliph_nonpolar",
+   "bin": ">=20",
+   "pos": 0.201246660730187,
+   "neg": 0.4755120213713268
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "C_aromatic",
+   "bin": "<=9",
+   "pos": 0.3305084745762712,
+   "neg": 0.559322033898305
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "C_aromatic",
+   "bin": "10-14",
+   "pos": 0.19309462915601022,
+   "neg": 0.571611253196931
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "C_aromatic",
+   "bin": "15-19",
+   "pos": 0.24393828067597356,
+   "neg": 0.4570168993387215
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "C_aromatic",
+   "bin": ">=20",
+   "pos": 0.16750418760469013,
+   "neg": 0.417643774427694
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "C_next_to_hetero",
+   "bin": "<=9",
+   "pos": 0.7851851851851852,
+   "neg": 0.14074074074074075
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "C_next_to_hetero",
+   "bin": "10-14",
+   "pos": 0.5891472868217055,
+   "neg": 0.13695090439276486
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "C_next_to_hetero",
+   "bin": "15-19",
+   "pos": 0.6604477611940298,
+   "neg": 0.12313432835820895
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "C_next_to_hetero",
+   "bin": ">=20",
+   "pos": 0.648578811369509,
+   "neg": 0.08785529715762273
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "hetero",
+   "bin": "<=9",
+   "pos": 0.6331521739130435,
+   "neg": 0.27717391304347827
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "hetero",
+   "bin": "10-14",
+   "pos": 0.46121883656509693,
+   "neg": 0.32825484764542934
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "hetero",
+   "bin": "15-19",
+   "pos": 0.47373358348968103,
+   "neg": 0.26454033771106944
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 42,
+   "cls": "hetero",
+   "bin": ">=20",
+   "pos": 0.44497991967871486,
+   "neg": 0.21204819277108433
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "C_aliph_nonpolar",
+   "bin": "<=9",
+   "pos": 0.5605095541401274,
+   "neg": 0.27388535031847133
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "C_aliph_nonpolar",
+   "bin": "10-14",
+   "pos": 0.3696319018404908,
+   "neg": 0.4156441717791411
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "C_aliph_nonpolar",
+   "bin": "15-19",
+   "pos": 0.4028662420382166,
+   "neg": 0.3105095541401274
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "C_aliph_nonpolar",
+   "bin": ">=20",
+   "pos": 0.3161175422974176,
+   "neg": 0.383793410507569
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "C_aromatic",
+   "bin": "<=9",
+   "pos": 0.3559322033898305,
+   "neg": 0.4745762711864407
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "C_aromatic",
+   "bin": "10-14",
+   "pos": 0.22506393861892582,
+   "neg": 0.5434782608695652
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "C_aromatic",
+   "bin": "15-19",
+   "pos": 0.2747979426891991,
+   "neg": 0.42027920646583394
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "C_aromatic",
+   "bin": ">=20",
+   "pos": 0.21049692908989392,
+   "neg": 0.31993299832495814
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "C_next_to_hetero",
+   "bin": "<=9",
+   "pos": 0.8037037037037037,
+   "neg": 0.11851851851851852
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "C_next_to_hetero",
+   "bin": "10-14",
+   "pos": 0.6640826873385013,
+   "neg": 0.1111111111111111
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "C_next_to_hetero",
+   "bin": "15-19",
+   "pos": 0.7201492537313433,
+   "neg": 0.11567164179104478
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "C_next_to_hetero",
+   "bin": ">=20",
+   "pos": 0.6834625322997416,
+   "neg": 0.12403100775193798
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "hetero",
+   "bin": "<=9",
+   "pos": 0.6847826086956522,
+   "neg": 0.21195652173913043
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "hetero",
+   "bin": "10-14",
+   "pos": 0.5083102493074793,
+   "neg": 0.24238227146814403
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "hetero",
+   "bin": "15-19",
+   "pos": 0.5572232645403377,
+   "neg": 0.2326454033771107
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 43,
+   "cls": "hetero",
+   "bin": ">=20",
+   "pos": 0.5084337349397591,
+   "neg": 0.163855421686747
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "C_aliph_nonpolar",
+   "bin": "<=9",
+   "pos": 0.4968152866242038,
+   "neg": 0.2898089171974522
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "C_aliph_nonpolar",
+   "bin": "10-14",
+   "pos": 0.2898773006134969,
+   "neg": 0.3880368098159509
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "C_aliph_nonpolar",
+   "bin": "15-19",
+   "pos": 0.34235668789808915,
+   "neg": 0.2945859872611465
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "C_aliph_nonpolar",
+   "bin": ">=20",
+   "pos": 0.2867319679430098,
+   "neg": 0.3481745325022262
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "C_aromatic",
+   "bin": "<=9",
+   "pos": 0.2711864406779661,
+   "neg": 0.5847457627118644
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "C_aromatic",
+   "bin": "10-14",
+   "pos": 0.16879795396419436,
+   "neg": 0.5946291560102301
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "C_aromatic",
+   "bin": "15-19",
+   "pos": 0.23585598824393827,
+   "neg": 0.4636296840558413
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "C_aromatic",
+   "bin": ">=20",
+   "pos": 0.15912897822445563,
+   "neg": 0.3897264098269123
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "C_next_to_hetero",
+   "bin": "<=9",
+   "pos": 0.8185185185185185,
+   "neg": 0.13703703703703704
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "C_next_to_hetero",
+   "bin": "10-14",
+   "pos": 0.6589147286821705,
+   "neg": 0.09819121447028424
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "C_next_to_hetero",
+   "bin": "15-19",
+   "pos": 0.6958955223880597,
+   "neg": 0.09701492537313433
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "C_next_to_hetero",
+   "bin": ">=20",
+   "pos": 0.6602067183462532,
+   "neg": 0.11627906976744186
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "hetero",
+   "bin": "<=9",
+   "pos": 0.720108695652174,
+   "neg": 0.21467391304347827
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "hetero",
+   "bin": "10-14",
+   "pos": 0.49445983379501385,
+   "neg": 0.30193905817174516
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "hetero",
+   "bin": "15-19",
+   "pos": 0.5215759849906192,
+   "neg": 0.27392120075046905
+  },
+  {
+   "arm": "residual_in_concat",
+   "seed": 44,
+   "cls": "hetero",
+   "bin": ">=20",
+   "pos": 0.485140562248996,
+   "neg": 0.23373493975903614
+  }
+ ]
 }

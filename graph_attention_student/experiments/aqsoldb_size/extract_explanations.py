@@ -31,6 +31,8 @@ ARMS = {
     'normal': {'target_mode': 'logs', 'column': 'logs'},
     'per_volume': {'target_mode': 'per_volume', 'column': 'logs_per_vx'},
     'residual': {'target_mode': 'residual', 'column': 'residual'},
+    # the residual model that also gets the standardised volume and size-MLP prediction as graph-level inputs
+    'residual_in_concat': {'target_mode': 'residual', 'column': 'residual'},
 }
 
 
@@ -52,9 +54,17 @@ def main() -> None:
 
     outputs = {}
     for arm, info in ARMS.items():
-        model = Megan.load(str(RESULTS / f'train_model__megan__aqsoldb_size__{arm}' / 'debug' / 'model.ckpt'))
+        folder = RESULTS / f'train_model__megan__aqsoldb_size__{arm}' / 'debug'
+        model = Megan.load(str(folder / 'model.ckpt'))
         model.eval()
-        infos = model.forward_graphs(graphs)
+        arm_graphs = graphs
+        if (folder / 'graph_attr_stats.json').exists():
+            stats = json.load(open(folder / 'graph_attr_stats.json'))
+            arm_graphs = []
+            for g, record in zip(graphs, showcase):
+                z = (df.loc[record['index'], stats['columns']].to_numpy(dtype=float) - np.array(stats['mean'])) / np.array(stats['std'])
+                arm_graphs.append({**g, 'graph_attributes': z.astype(np.float32)})
+        infos = model.forward_graphs(arm_graphs)
         outputs[arm] = infos
         print(arm, 'node_importance shape of first graph:', np.asarray(infos[0]['node_importance']).shape)
 
