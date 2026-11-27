@@ -1,0 +1,109 @@
+"""
+Extract predictions and node explanations of the three trained AqSolDB size models for the showcase
+molecules (select_molecules.py) into data/showcase_explanations.json, the input of the comparison page.
+
+    PYTHONPATH=<worktree> python extract_explanations.py
+
+Per molecule: the shared 2D depiction (atom positions, bonds), the measured logS, V, the size-only
+MLP's prediction, and per model the prediction on its own target, the prediction mapped back to logS
+and the raw node importance of both channels (channel 0 = negative, 1 = positive, in the sense of the
+model's own target - see the arms' CHANNEL_INFOS).
+"""
+import json
+import pathlib
+
+import numpy as np
+import pandas as pd
+from rdkit import Chem, RDLogger
+from rdkit.Chem import rdDepictor
+
+from graph_attention_student.torch.megan import Megan
+from visual_graph_datasets.util import dynamic_import
+
+RDLogger.DisableLog('rdApp.*')
+
+PATH = pathlib.Path(__file__).parent.absolute()
+DATA_PATH = PATH / 'data'
+RESULTS = PATH.parent / 'results'
+PROCESSING_PATH = PATH.parent.parent / 'assets' / 'molecule_processing.py'
+
+ARMS = {
+    'normal': {'target_mode': 'logs', 'column': 'logs'},
+    'per_volume': {'target_mode': 'per_volume', 'column': 'logs_per_vx'},
+    'residual': {'target_mode': 'residual', 'column': 'residual'},
+}
+
+
+def main() -> None:
+    df = pd.read_csv(DATA_PATH / 'aqsoldb_size.csv').set_index('index')
+    with open(DATA_PATH / 'showcase_molecules.json') as file:
+        showcase = json.load(file)
+    with open(DATA_PATH / 'split.json') as file:
+        test = set(json.load(file)['test'])
+    assert all(r['index'] in test for r in showcase), 'showcase molecules must come from the test split'
+
+    processing = dynamic_import(str(PROCESSING_PATH), 'process').processing
+    graphs = []
+    for record in showcase:
+        graph = processing.process(record['smiles'])
+        mol = Chem.MolFromSmiles(record['smiles'])
+        assert len(graph['node_indices']) == mol.GetNumAtoms(), record['smiles']
+        graphs.append(graph)
+
+    outputs = {}
+    for arm, info in ARMS.items():
+        model = Megan.load(str(RESULTS / f'train_model__megan__aqsoldb_size__{arm}' / 'debug' / 'model.ckpt'))
+        model.eval()
+        infos = model.forward_graphs(graphs)
+        outputs[arm] = infos
+        print(arm, 'node_importance shape of first graph:', np.asarray(infos[0]['node_importance']).shape)
+
+    molecules = []
+    for n, record in enumerate(showcase):
+        row = df.loc[record['index']]
+        mol = Chem.MolFromSmiles(record['smiles'])
+        rdDepictor.SetPreferCoordGen(True)
+        rdDepictor.Compute2DCoords(mol)
+        conf = mol.GetConformer()
+        xy = np.array([[conf.GetAtomPosition(i).x, -conf.GetAtomPosition(i).y] for i in range(mol.GetNumAtoms())])
+        entry = {
+            **record,
+            'name': f'#{record["index"]}',
+            'vx': float(row.vx),
+            'size_mlp': float(row.size_mlp),
+            'atoms': [{'symbol': a.GetSymbol(), 'charge': a.GetFormalCharge(),
+                       'x': round(float(xy[a.GetIdx(), 0]), 3), 'y': round(float(xy[a.GetIdx(), 1]), 3)}
+                      for a in mol.GetAtoms()],
+            'bonds': [{'a': b.GetBeginAtomIdx(), 'b': b.GetEndAtomIdx(),
+                       'order': 1.5 if b.GetIsAromatic() else float(b.GetBondTypeAsDouble())}
+                      for b in mol.GetBonds()],
+            'models': {},
+        }
+        for arm, info in ARMS.items():
+            out = outputs[arm][n]
+            pred = float(np.asarray(out['graph_output']).reshape(-1)[0])
+            if info['target_mode'] == 'logs':
+                logs_pred = pred
+            elif info['target_mode'] == 'per_volume':
+                logs_pred = pred * float(row.vx)
+            else:
+                logs_pred = pred + float(row.size_mlp)
+            importance = np.asarray(out['node_importance'])
+            entry['models'][arm] = {
+                'target_value': float(row[info['column']]),
+                'target_pred': pred,
+                'logs_pred': logs_pred,
+                'importance': np.round(importance, 4).tolist(),
+            }
+        molecules.append(entry)
+
+    with open(DATA_PATH / 'showcase_explanations.json', 'w') as file:
+        json.dump(molecules, file)
+    print(f'wrote {len(molecules)} molecules')
+    for arm in ARMS:
+        err = [abs(m['models'][arm]['logs_pred'] - m['logs']) for m in molecules]
+        print(f'{arm:10s} showcase MAE on logS: {np.mean(err):.3f}')
+
+
+if __name__ == '__main__':
+    main()

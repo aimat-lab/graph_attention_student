@@ -1,0 +1,688 @@
+[
+ {
+  "index": 2888,
+  "smiles": "Cc1ccc(cc1)N=C=S",
+  "logs": -4.7213,
+  "vx": 1.1755000000000002,
+  "heavy_atoms": 10,
+  "size_bin": 0,
+  "scaffold": "c1ccccc1",
+  "groups": [
+   "C_S",
+   "Imine",
+   "NH0",
+   "aryl_methyl",
+   "benzene",
+   "isothiocyan"
+  ]
+ },
+ {
+  "index": 8,
+  "smiles": "[C-]#[O+]",
+  "logs": -2.9287991689,
+  "vx": 0.2222,
+  "heavy_atoms": 2,
+  "size_bin": 0,
+  "scaffold": "",
+  "groups": []
+ },
+ {
+  "index": 274,
+  "smiles": "FC(F)=C(F)C(F)(F)F",
+  "logs": -2.8887982833,
+  "vx": 0.5939000000000001,
+  "heavy_atoms": 9,
+  "size_bin": 0,
+  "scaffold": "",
+  "groups": [
+   "alkyl_halide",
+   "allylic_oxid",
+   "halogen"
+  ]
+ },
+ {
+  "index": 5649,
+  "smiles": "NCCN",
+  "logs": 1.2211,
+  "vx": 0.5900000000000005,
+  "heavy_atoms": 4,
+  "size_bin": 0,
+  "scaffold": "",
+  "groups": [
+   "NH2"
+  ]
+ },
+ {
+  "index": 3017,
+  "smiles": "CC(C)C1OCCO1",
+  "logs": -0.0651,
+  "vx": 0.9628000000000012,
+  "heavy_atoms": 8,
+  "size_bin": 0,
+  "scaffold": "C1COCO1",
+  "groups": [
+   "ether"
+  ]
+ },
+ {
+  "index": 7607,
+  "smiles": "O=C(NC(=O)C1=O)N1",
+  "logs": -0.4,
+  "vx": 0.6694000000000002,
+  "heavy_atoms": 8,
+  "size_bin": 0,
+  "scaffold": "O=C1NC(=O)C(=O)N1",
+  "groups": [
+   "C_O",
+   "C_O_noCOO",
+   "NH1",
+   "amide",
+   "imide",
+   "urea"
+  ]
+ },
+ {
+  "index": 5995,
+  "smiles": "O[C@@H]1C[C@@H](O)[C@H](O)C(O)[C@H]1O",
+  "logs": -0.17195,
+  "vx": 1.1389000000000005,
+  "heavy_atoms": 11,
+  "size_bin": 0,
+  "scaffold": "C1CCCCC1",
+  "groups": [
+   "Al_OH",
+   "Al_OH_noTert"
+  ]
+ },
+ {
+  "index": 6391,
+  "smiles": "NC1=NC2=C(N=C[NH]2)C(=N1)N",
+  "logs": -1.8,
+  "vx": 1.0227000000000008,
+  "heavy_atoms": 11,
+  "size_bin": 0,
+  "scaffold": "c1ncc2nc[nH]c2n1",
+  "groups": [
+   "ArN",
+   "Ar_N",
+   "Ar_NH",
+   "NH0",
+   "NH1",
+   "NH2",
+   "Nhpyrrole",
+   "aniline",
+   "bicyclic",
+   "imidazole"
+  ]
+ },
+ {
+  "index": 1201,
+  "smiles": "CCN1CCCCC1",
+  "logs": -1.2757105223,
+  "vx": 1.0861000000000012,
+  "heavy_atoms": 8,
+  "size_bin": 0,
+  "scaffold": "C1CCNCC1",
+  "groups": [
+   "NH0",
+   "Ndealkylation2",
+   "piperdine"
+  ]
+ },
+ {
+  "index": 4535,
+  "smiles": "OC(=O)c1occ(Cl)c1Cl",
+  "logs": -1.8263,
+  "vx": 0.9964000000000002,
+  "heavy_atoms": 10,
+  "size_bin": 0,
+  "scaffold": "c1ccoc1",
+  "groups": [
+   "Ar_COO",
+   "COO",
+   "COO2",
+   "C_O",
+   "furan",
+   "halogen"
+  ]
+ },
+ {
+  "index": 4907,
+  "smiles": "Oc1ccc(cc1O)c2ccccc2",
+  "logs": -2.0659,
+  "vx": 1.441599999999999,
+  "heavy_atoms": 14,
+  "size_bin": 1,
+  "scaffold": "c1ccc(-c2ccccc2)cc1",
+  "groups": [
+   "Ar_OH",
+   "benzene",
+   "phenol",
+   "phenol_noOrthoHbond"
+  ]
+ },
+ {
+  "index": 8530,
+  "smiles": "c1c(OC)c(OC)C2C(=O)OCC2c1",
+  "logs": -1.899,
+  "vx": 1.4061999999999992,
+  "heavy_atoms": 14,
+  "size_bin": 1,
+  "scaffold": "O=C1OCC2C=CC=CC12",
+  "groups": [
+   "C_O",
+   "C_O_noCOO",
+   "allylic_oxid",
+   "bicyclic",
+   "ester",
+   "ether",
+   "lactone",
+   "methoxy"
+  ]
+ },
+ {
+  "index": 5365,
+  "smiles": "c1cc(ccn1)c2ccncc2",
+  "logs": -1.5388000000000002,
+  "vx": 1.2420000000000004,
+  "heavy_atoms": 12,
+  "size_bin": 1,
+  "scaffold": "c1cc(-c2ccncc2)ccn1",
+  "groups": [
+   "Ar_N",
+   "NH0",
+   "pyridine"
+  ]
+ },
+ {
+  "index": 7445,
+  "smiles": "O=N(=O)c(c(c(ccc1)cc2)c1)c2",
+  "logs": -3.625,
+  "vx": 1.2596000000000005,
+  "heavy_atoms": 13,
+  "size_bin": 1,
+  "scaffold": "c1ccc2ccccc2c1",
+  "groups": [
+   "NH0",
+   "benzene",
+   "bicyclic",
+   "nitro",
+   "nitro_arom",
+   "nitro_arom_nonortho"
+  ]
+ },
+ {
+  "index": 2473,
+  "smiles": "OC1(CCCCC1)C(=O)c2ccccc2",
+  "logs": -2.6647801935,
+  "vx": 1.6684999999999972,
+  "heavy_atoms": 15,
+  "size_bin": 1,
+  "scaffold": "O=C(c1ccccc1)C1CCCCC1",
+  "groups": [
+   "Al_OH",
+   "C_O",
+   "C_O_noCOO",
+   "benzene",
+   "ketone",
+   "ketone_Topliss"
+  ]
+ },
+ {
+  "index": 7092,
+  "smiles": "CN1N=C(SC1=NC(C)=O)[S](N)(=O)=O",
+  "logs": -1.875,
+  "vx": 1.4777999999999998,
+  "heavy_atoms": 14,
+  "size_bin": 1,
+  "scaffold": "N=c1[nH]ncs1",
+  "groups": [
+   "Ar_N",
+   "C_O",
+   "C_O_noCOO",
+   "NH0",
+   "NH2",
+   "amide",
+   "aryl_methyl",
+   "prisulfonamd",
+   "sulfonamd"
+  ]
+ },
+ {
+  "index": 1010,
+  "smiles": "[O-][S](=O)(=O)CCC[NH+]1CCOCC1",
+  "logs": 0.4557825074,
+  "vx": 1.484399999999999,
+  "heavy_atoms": 13,
+  "size_bin": 1,
+  "scaffold": "C1COCC[NH2+]1",
+  "groups": [
+   "NH1",
+   "ether",
+   "morpholine",
+   "quatN"
+  ]
+ },
+ {
+  "index": 8193,
+  "smiles": "C1=CC2=C(C=C1)SC1=C(C=CC=C1)N2",
+  "logs": -5.59,
+  "vx": 1.478899999999998,
+  "heavy_atoms": 14,
+  "size_bin": 1,
+  "scaffold": "c1ccc2c(c1)Nc1ccccc1S2",
+  "groups": [
+   "NH1",
+   "aniline",
+   "benzene",
+   "bicyclic",
+   "para_hydroxylation"
+  ]
+ },
+ {
+  "index": 1323,
+  "smiles": "CC(=O)N1C[C@@H](O)C[C@H]1C([O-])=O",
+  "logs": 0.3449927217,
+  "vx": 1.2134000000000005,
+  "heavy_atoms": 12,
+  "size_bin": 1,
+  "scaffold": "C1CCNC1",
+  "groups": [
+   "Al_COO",
+   "Al_OH",
+   "Al_OH_noTert",
+   "COO",
+   "COO2",
+   "C_O",
+   "C_O_noCOO",
+   "HOCCN",
+   "NH0",
+   "Ndealkylation2",
+   "amide"
+  ]
+ },
+ {
+  "index": 487,
+  "smiles": "Nc1ccc(Cc2ccc(N)cc2)cc1",
+  "logs": -2.2964667212,
+  "vx": 1.6646999999999976,
+  "heavy_atoms": 15,
+  "size_bin": 1,
+  "scaffold": "c1ccc(Cc2ccccc2)cc1",
+  "groups": [
+   "ArN",
+   "NH2",
+   "aniline",
+   "benzene"
+  ]
+ },
+ {
+  "index": 6224,
+  "smiles": "ClC1=CC(=C(OC2=C(Cl)C(=C(Cl)C=C2)Cl)C(=C1)Cl)Cl",
+  "logs": -8.1,
+  "vx": 2.117299999999999,
+  "heavy_atoms": 19,
+  "size_bin": 2,
+  "scaffold": "c1ccc(Oc2ccccc2)cc1",
+  "groups": [
+   "benzene",
+   "ether",
+   "halogen"
+  ]
+ },
+ {
+  "index": 4129,
+  "smiles": "CC1=CN([C@H]2C[C@H](N=[N+]=[N-])[C@@H](CO)O2)C(=O)NC1=O",
+  "logs": -1.14105,
+  "vx": 1.8191999999999984,
+  "heavy_atoms": 19,
+  "size_bin": 2,
+  "scaffold": "O=c1ccn(C2CCCO2)c(=O)[nH]1",
+  "groups": [
+   "Al_OH",
+   "Al_OH_noTert",
+   "Ar_N",
+   "Ar_NH",
+   "NH0",
+   "NH1",
+   "Nhpyrrole",
+   "aryl_methyl",
+   "azide",
+   "ether"
+  ]
+ },
+ {
+  "index": 3024,
+  "smiles": "COCCCNc1nc(NCCCOC)nc(SC)n1",
+  "logs": -3.4792,
+  "vx": 2.341699999999997,
+  "heavy_atoms": 20,
+  "size_bin": 2,
+  "scaffold": "c1ncncn1",
+  "groups": [
+   "Ar_N",
+   "NH0",
+   "NH1",
+   "aniline",
+   "ether",
+   "methoxy",
+   "sulfide"
+  ]
+ },
+ {
+  "index": 8414,
+  "smiles": "NS(=O)(=O)C1=CC2=C(S1)S(=O)(=O)CCC2O",
+  "logs": -1.65,
+  "vx": 1.6754999999999978,
+  "heavy_atoms": 16,
+  "size_bin": 2,
+  "scaffold": "O=S1(=O)CCCc2ccsc21",
+  "groups": [
+   "Al_OH",
+   "Al_OH_noTert",
+   "NH2",
+   "bicyclic",
+   "prisulfonamd",
+   "sulfonamd",
+   "sulfone",
+   "thiophene"
+  ]
+ },
+ {
+  "index": 4877,
+  "smiles": "[O-][N+](=O)NC1=NCCN1Cc2ccc(Cl)nc2",
+  "logs": -2.6223,
+  "vx": 1.6832999999999985,
+  "heavy_atoms": 17,
+  "size_bin": 2,
+  "scaffold": "C1=NCCN1Cc1cccnc1",
+  "groups": [
+   "Ar_N",
+   "Imine",
+   "NH0",
+   "NH1",
+   "guanido",
+   "halogen",
+   "hdrzine",
+   "nitro",
+   "pyridine"
+  ]
+ },
+ {
+  "index": 1672,
+  "smiles": "C1OC1COc2cccc(c2)N(CC3CO3)CC4CO4",
+  "logs": -2.1925611892,
+  "vx": 1.9932999999999963,
+  "heavy_atoms": 20,
+  "size_bin": 2,
+  "scaffold": "c1cc(OCC2CO2)cc(N(CC2CO2)CC2CO2)c1",
+  "groups": [
+   "NH0",
+   "aniline",
+   "benzene",
+   "epoxide",
+   "ether"
+  ]
+ },
+ {
+  "index": 7726,
+  "smiles": "COC1=CC2=C(C=C3OC=C(C)C3=C2)OC1=O",
+  "logs": -5.0,
+  "vx": 1.591299999999998,
+  "heavy_atoms": 17,
+  "size_bin": 2,
+  "scaffold": "O=c1ccc2cc3ccoc3cc2o1",
+  "groups": [
+   "aryl_methyl",
+   "benzene",
+   "bicyclic",
+   "ether",
+   "furan",
+   "methoxy"
+  ]
+ },
+ {
+  "index": 7799,
+  "smiles": "CC(=O)NC(CC1=CNC2=C1C=CC=C2)C(=O)O",
+  "logs": -2.31,
+  "vx": 1.8407999999999969,
+  "heavy_atoms": 18,
+  "size_bin": 2,
+  "scaffold": "c1ccc2[nH]ccc2c1",
+  "groups": [
+   "Al_COO",
+   "Ar_N",
+   "Ar_NH",
+   "COO",
+   "COO2",
+   "C_O",
+   "C_O_noCOO",
+   "NH1",
+   "Nhpyrrole",
+   "amide",
+   "benzene",
+   "bicyclic",
+   "para_hydroxylation"
+  ]
+ },
+ {
+  "index": 23,
+  "smiles": "O=[S](Cc1ccccc1)Cc2ccccc2",
+  "logs": -2.8588087212,
+  "vx": 1.8281999999999967,
+  "heavy_atoms": 16,
+  "size_bin": 2,
+  "scaffold": "O=S(Cc1ccccc1)Cc1ccccc1",
+  "groups": [
+   "benzene"
+  ]
+ },
+ {
+  "index": 2492,
+  "smiles": "C[C@H]1CCC2(O)C(C)(C)C3CC[C@@]2(C)C1C3",
+  "logs": -3.7259038203,
+  "vx": 1.9549999999999943,
+  "heavy_atoms": 16,
+  "size_bin": 2,
+  "scaffold": "C1CC2CC3CCC2C(C1)C3",
+  "groups": [
+   "Al_OH",
+   "bicyclic"
+  ]
+ },
+ {
+  "index": 763,
+  "smiles": "CCCCCCCC\\C=C/CCCCCCCC1=NCCN1CCO",
+  "logs": -3.8458307588,
+  "vx": 3.2721000000000093,
+  "heavy_atoms": 25,
+  "size_bin": 3,
+  "scaffold": "C1=NCCN1",
+  "groups": [
+   "Al_OH",
+   "Al_OH_noTert",
+   "HOCCN",
+   "Imine",
+   "NH0",
+   "allylic_oxid",
+   "amidine",
+   "unbrch_alkane"
+  ]
+ },
+ {
+  "index": 2083,
+  "smiles": "CCCCCCCC[Sn]1(CCCCCCCC)OC(=O)CS1",
+  "logs": -6.4456261549,
+  "vx": 3.1450000000000062,
+  "heavy_atoms": 22,
+  "size_bin": 3,
+  "scaffold": "O=C1C[S][Sn][O]1",
+  "groups": [
+   "C_O",
+   "C_O_noCOO",
+   "unbrch_alkane"
+  ]
+ },
+ {
+  "index": 2127,
+  "smiles": "Clc1c(Cl)c(Cl)c2C3=Nc4cccc5cccc(N3C(=O)c2c1Cl)c45",
+  "logs": -7.1336144776,
+  "vx": 2.4197,
+  "heavy_atoms": 25,
+  "size_bin": 3,
+  "scaffold": "O=C1c2ccccc2C2=Nc3cccc4cccc(c34)N12",
+  "groups": [
+   "C_O",
+   "C_O_noCOO",
+   "Imine",
+   "NH0",
+   "amide",
+   "amidine",
+   "aniline",
+   "benzene",
+   "bicyclic",
+   "halogen"
+  ]
+ },
+ {
+  "index": 4717,
+  "smiles": "CSC(=O)c1c(CC(C)C)c(C(=O)SC)c(nc1C(F)F)C(F)(F)F",
+  "logs": -5.4575,
+  "vx": 2.5307,
+  "heavy_atoms": 25,
+  "size_bin": 3,
+  "scaffold": "c1ccncc1",
+  "groups": [
+   "Ar_N",
+   "C_O",
+   "C_O_noCOO",
+   "NH0",
+   "alkyl_halide",
+   "halogen",
+   "pyridine",
+   "sulfide"
+  ]
+ },
+ {
+  "index": 4781,
+  "smiles": "CC(C)(C)C(O)(CCc1ccc(Cl)cc1)Cn2cncn2",
+  "logs": -3.932,
+  "vx": 2.4112999999999967,
+  "heavy_atoms": 21,
+  "size_bin": 3,
+  "scaffold": "c1ccc(CCCCn2cncn2)cc1",
+  "groups": [
+   "Al_OH",
+   "Ar_N",
+   "NH0",
+   "aryl_methyl",
+   "benzene",
+   "halogen"
+  ]
+ },
+ {
+  "index": 1915,
+  "smiles": "N[S](=O)(=O)c1ccc(NC(=S)Nc2ccc(F)cc2)cc1",
+  "logs": -2.9899599684,
+  "vx": 2.183499999999998,
+  "heavy_atoms": 21,
+  "size_bin": 3,
+  "scaffold": "S=C(Nc1ccccc1)Nc1ccccc1",
+  "groups": [
+   "C_S",
+   "NH1",
+   "NH2",
+   "aniline",
+   "benzene",
+   "halogen",
+   "prisulfonamd",
+   "sulfonamd"
+  ]
+ },
+ {
+  "index": 8619,
+  "smiles": "C(=O)(O)c1cc(ccc1O)\\N=N\\c1ccc(cc1)S(=O)(Nc1ccccn1)=O",
+  "logs": -6.14,
+  "vx": 2.7022000000000013,
+  "heavy_atoms": 28,
+  "size_bin": 3,
+  "scaffold": "O=S(=O)(Nc1ccccn1)c1ccc(N=Nc2ccccc2)cc1",
+  "groups": [
+   "Ar_COO",
+   "Ar_N",
+   "Ar_OH",
+   "COO",
+   "COO2",
+   "C_O",
+   "NH0",
+   "NH1",
+   "aniline",
+   "azo",
+   "benzene",
+   "phenol",
+   "pyridine",
+   "sulfonamd"
+  ]
+ },
+ {
+  "index": 6759,
+  "smiles": "CC1=NC=C([N]1CCOC(=O)C2=CC=C(CN3CCOCC3)C=C2)[N+]([O-])=O",
+  "logs": -2.89,
+  "vx": 2.7107000000000023,
+  "heavy_atoms": 27,
+  "size_bin": 3,
+  "scaffold": "O=C(OCCn1ccnc1)c1ccc(CN2CCOCC2)cc1",
+  "groups": [
+   "Ar_N",
+   "C_O",
+   "C_O_noCOO",
+   "NH0",
+   "aryl_methyl",
+   "benzene",
+   "ester",
+   "ether",
+   "imidazole",
+   "morpholine",
+   "nitro"
+  ]
+ },
+ {
+  "index": 6915,
+  "smiles": "CN1CCC(C(O)C1)C2=C(O)C=C(O)C3=C2OC(=CC3=O)C4=C(Cl)C=CC=C4",
+  "logs": -4.26,
+  "vx": 2.804800000000004,
+  "heavy_atoms": 28,
+  "size_bin": 3,
+  "scaffold": "O=c1cc(-c2ccccc2)oc2c(C3CCNCC3)cccc12",
+  "groups": [
+   "Al_OH",
+   "Al_OH_noTert",
+   "Ar_OH",
+   "HOCCN",
+   "NH0",
+   "Ndealkylation1",
+   "Ndealkylation2",
+   "benzene",
+   "bicyclic",
+   "halogen",
+   "phenol",
+   "phenol_noOrthoHbond",
+   "piperdine"
+  ]
+ },
+ {
+  "index": 4101,
+  "smiles": "CC(C)c1ccccc1O[P](=O)(Oc2ccccc2)Oc3ccccc3",
+  "logs": -5.2239,
+  "vx": 2.794100000000004,
+  "heavy_atoms": 26,
+  "size_bin": 3,
+  "scaffold": "O=P(Oc1ccccc1)(Oc1ccccc1)Oc1ccccc1",
+  "groups": [
+   "benzene",
+   "para_hydroxylation",
+   "phos_acid",
+   "phos_ester"
+  ]
+ }
+]
