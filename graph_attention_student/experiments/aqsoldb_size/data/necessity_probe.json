@@ -1,0 +1,77 @@
+{
+ "tau": 0.1,
+ "draws": 20,
+ "n_val": 250,
+ "summary": {
+  "normal/hetero": {
+   "atoms": 3387,
+   "pos_share": 0.5119574844995571,
+   "pos_pass": 0.5617070357554786,
+   "neg_share": 0.3643342190729259,
+   "neg_pass": 0.6750405186385737
+  },
+  "normal/C_aliphatic_nonpolar": {
+   "atoms": 2409,
+   "pos_share": 0.31880448318804483,
+   "pos_pass": 0.5078125,
+   "neg_share": 0.48028227480282276,
+   "neg_pass": 0.7260155574762316
+  },
+  "normal/C_aromatic": {
+   "atoms": 3837,
+   "pos_share": 0.22048475371383894,
+   "pos_pass": 0.4243498817966903,
+   "neg_share": 0.48240813135261923,
+   "neg_pass": 0.763911399243652
+  },
+  "normal/C_next_to_hetero": {
+   "atoms": 2025,
+   "pos_share": 0.64,
+   "pos_pass": 0.7592592592592593,
+   "neg_share": 0.22271604938271605,
+   "neg_pass": 0.5188470066518847
+  },
+  "normal/ALL": {
+   "atoms": 11658,
+   "pos_share": 0.39835306227483275,
+   "pos_pass": 0.5829026701119724,
+   "neg_share": 0.40255618459427,
+   "neg_pass": 0.7076496910291924
+  },
+  "residual/hetero": {
+   "atoms": 3387,
+   "pos_share": 0.5217006200177148,
+   "pos_pass": 0.6112054329371817,
+   "neg_share": 0.2698553291998819,
+   "neg_pass": 0.7144420131291028
+  },
+  "residual/C_aliphatic_nonpolar": {
+   "atoms": 2409,
+   "pos_share": 0.35367372353673726,
+   "pos_pass": 0.6103286384976526,
+   "neg_share": 0.28933167289331674,
+   "neg_pass": 0.6944045911047346
+  },
+  "residual/C_aromatic": {
+   "atoms": 3837,
+   "pos_share": 0.22726088089653376,
+   "pos_pass": 0.5263761467889908,
+   "neg_share": 0.4430544696377378,
+   "neg_pass": 0.6729411764705883
+  },
+  "residual/C_next_to_hetero": {
+   "atoms": 2025,
+   "pos_share": 0.7051851851851851,
+   "pos_pass": 0.7549019607843137,
+   "neg_share": 0.09876543209876543,
+   "neg_pass": 0.615
+  },
+  "residual/ALL": {
+   "atoms": 11658,
+   "pos_share": 0.4219420140675931,
+   "pos_pass": 0.6377312461882496,
+   "neg_share": 0.30116658088866016,
+   "neg_pass": 0.6847052121902591
+  }
+ }
+}
