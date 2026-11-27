@@ -1,5 +1,5 @@
 """
-Extract predictions and node explanations of the three trained AqSolDB size models for the showcase
+Extract predictions and node explanations of the trained AqSolDB size models (ARMS) for the showcase
 molecules (select_molecules.py) into data/showcase_explanations.json, the input of the comparison page.
 
     PYTHONPATH=<worktree> python extract_explanations.py
@@ -33,6 +33,9 @@ ARMS = {
     'residual': {'target_mode': 'residual', 'column': 'residual'},
     # the residual model that also gets the standardised volume and size-MLP prediction as graph-level inputs
     'residual_in_concat': {'target_mode': 'residual', 'column': 'residual'},
+    # the residual model with DIFFERENCE_MARGIN_SCALE 4 and 2 instead of 8
+    'residual__m4': {'target_mode': 'residual', 'column': 'residual'},
+    'residual__m2': {'target_mode': 'residual', 'column': 'residual'},
 }
 
 
@@ -112,7 +115,7 @@ def main() -> None:
     print(f'wrote {len(molecules)} molecules')
     for arm in ARMS:
         err = [abs(m['models'][arm]['logs_pred'] - m['logs']) for m in molecules]
-        print(f'{arm:10s} showcase MAE on logS: {np.mean(err):.3f}')
+        print(f'{arm:20s} showcase MAE on logS: {np.mean(err):.3f}')
 
 
 if __name__ == '__main__':
