@@ -47,6 +47,12 @@ ARMS = {
     'residual__m2__rdt06': {'target_mode': 'residual', 'column': 'residual'},
     'residual__m2__rdt03': {'target_mode': 'residual', 'column': 'residual'},
     'residual__m2__rdt0': {'target_mode': 'residual', 'column': 'residual'},
+    # margin scale 2 with the subset fidelity term (fs = its weight) and / or a lowered off-channel weight
+    'residual__m2__fs1': {'target_mode': 'residual', 'column': 'residual'},
+    'residual__m2__fs5': {'target_mode': 'residual', 'column': 'residual'},
+    'residual__m2__off03': {'target_mode': 'residual', 'column': 'residual'},
+    'residual__m2__fs5__off03': {'target_mode': 'residual', 'column': 'residual'},
+    'residual__m2__fs5__off0': {'target_mode': 'residual', 'column': 'residual'},
 }
 
 
