@@ -251,6 +251,9 @@ class Megan(MveMixin, AbstractGraphModel):
                  rdt_use_raw: bool = False,
                  rdt_warmup: float = 0.0,
                  rdt_ramp: float = 0.3,
+                 fidelity_subset_factor: float = 0.0,
+                 fidelity_subset_fraction: float = 0.15,
+                 off_channel_factor: float = 1.0,
                  leave_one_out_fix: bool = True,
                  attention_aggregation: t.Literal['sum', 'min', 'max'] = 'max',
                  normalize_embedding: bool = False,
@@ -504,6 +507,44 @@ class Megan(MveMixin, AbstractGraphModel):
         #       held. Kept long by default: the term is active from the first step, so the ramp is
         #       what stops it from dominating before the model can predict anything at all.
         self.rdt_ramp = rdt_ramp
+        # :attr fidelity_subset_factor:
+        #       Weight of the subset fidelity term (regression with a negative and a positive channel
+        #       only). 0, the default, switches it off and leaves training exactly as before.
+        #
+        #       The fidelity term checks the direction of a channel as a whole: switch the positive
+        #       channel off and the prediction has to fall. Every other explanation term judges a
+        #       channel by the side of the reference the whole graph is on. Nothing says what a
+        #       single node does, and a channel can pass the whole-channel test while a part of it
+        #       pulls the other way - measured on AqSolDB, switching off a single node of the
+        #       positive channel RAISED the prediction for a third of the nodes marked in it. Those
+        #       are nodes the prediction depends on (which is why the RDT term keeps them in the
+        #       mask) that sit in the channel of their graph's side rather than of their own effect.
+        #
+        #       This term applies the fidelity test to random parts of a channel. For every graph
+        #       one channel is drawn, a random subset of the nodes is switched off in that channel's
+        #       pooling (node_mask, the same mechanism as the leave-one-out deviation), and the
+        #       prediction has to move against the channel's direction: down when part of the
+        #       positive channel is removed, up when part of the negative one is. The loss is the
+        #       mean of relu(-fidelity). A node whose term in a channel acts against that channel is
+        #       thereby pushed out of it, or the model changes so that the term acts with it.
+        #
+        #       Meant to be combined with a lowered off_channel_factor, so that a node pushed out of
+        #       the channel of its graph's side may be shown in the other one.
+        self.fidelity_subset_factor = fidelity_subset_factor
+        # :attr fidelity_subset_fraction:
+        #       Probability with which a node is part of the subset that the subset fidelity term
+        #       switches off. One node per graph is always included, so small graphs are tested too.
+        #       Small values test nodes almost one at a time, which is what locates a single node
+        #       pulling the wrong way; at 1.0 the term reduces to the whole-channel test.
+        self.fidelity_subset_fraction = fidelity_subset_fraction
+        # :attr off_channel_factor:
+        #       Weight of the off-channel exclusivity term of the difference-margin objective, the
+        #       term that pushes the pooled importance of the channel opposite to the graph's side
+        #       (regression) or of the wrong classes (classification) to zero. 1, the default, is
+        #       the behaviour of 1.6.0. Lowering it permits mass in the second channel; without
+        #       another term that assigns nodes to channels (see fidelity_subset_factor) this has
+        #       collapsed in earlier attempts, because it is also what holds background at the floor.
+        self.off_channel_factor = off_channel_factor
         # :attr leave_one_out_fix:
         #       The leave-one-out fidelity computation masks a channel and re-runs the forward pass.
         #       Under 'shared' normalization the mask is applied BEFORE the maximum is taken, so
@@ -593,6 +634,9 @@ class Megan(MveMixin, AbstractGraphModel):
             'rdt_use_raw':              rdt_use_raw,
             'rdt_warmup':               rdt_warmup,
             'rdt_ramp':                 rdt_ramp,
+            'fidelity_subset_factor':   fidelity_subset_factor,
+            'fidelity_subset_fraction': fidelity_subset_fraction,
+            'off_channel_factor':       off_channel_factor,
             'leave_one_out_fix':        leave_one_out_fix,
         })
 
@@ -1534,6 +1578,21 @@ class Megan(MveMixin, AbstractGraphModel):
             batch_size=batch_size,
         )
 
+        # ~ subset fidelity loss
+        # The fidelity test applied to random parts of a channel instead of the whole channel. See
+        # the fidelity_subset_factor attribute.
+        loss_fid_subset = torch.tensor(0.0, device=data.y.device)
+        if self.fidelity_subset_factor != 0:
+            loss_fid_subset = self.training_fidelity_subset(data=data, info=info)
+
+        self.log(
+            'loss_fid_subset', loss_fid_subset.detach().cpu(),
+            prog_bar=False,
+            on_epoch=True,
+            on_step=False,
+            batch_size=batch_size,
+        )
+
         # ~ adding the various loss terms
         # In this section we are simply accumulating the overall loss term as a combination of all the individual loss
         # terms that were previously constructed.
@@ -1558,6 +1617,8 @@ class Megan(MveMixin, AbstractGraphModel):
             + self.uniformity_factor * loss_unif
             # fidelity loss to encourage positive fidelity values
             + self.fidelity_factor * loss_fid
+            # fidelity of random parts of a channel, so that no part pulls against its channel
+            + self.fidelity_subset_factor * loss_fid_subset
         )
 
         # Populate batch_metrics for external callbacks (detach + cpu to avoid GPU memory leaks)
@@ -1836,6 +1897,51 @@ class Megan(MveMixin, AbstractGraphModel):
 
         return loss_cont
     
+    def training_fidelity_subset(self,
+                                 data: Data,
+                                 info: dict,
+                                 ) -> torch.Tensor:
+        """
+        Subset fidelity loss for regression with a negative (0) and a positive (1) channel, see the
+        ``fidelity_subset_factor`` attribute.
+
+        For every graph of the batch one channel is drawn at random and a random subset of the
+        graph's nodes (each with probability ``fidelity_subset_fraction``, at least one) is switched
+        off in that channel's pooling through ``node_mask``. With f the prediction of the unchanged
+        forward pass and f_part the prediction with the subset switched off, the fidelity of the
+        part is f - f_part for the positive channel and f_part - f for the negative one: positive
+        when the removed part was acting in its channel's direction. The loss is the mean of
+        relu(-fidelity) over the graphs.
+
+        :param data: The batch of the current training step.
+        :param info: The result of the forward pass on that batch.
+
+        :returns: The scalar loss.
+        """
+        assert self.prediction_mode == 'regression' and self.num_channels == 2, (
+            'the subset fidelity term is defined for regression with a negative and a positive channel'
+        )
+        num_nodes = data.x.shape[0]
+        num_graphs = int(data.batch.max().item()) + 1
+        device = data.x.device
+
+        # the subset: every node with probability fidelity_subset_fraction, plus one node per graph
+        draw = torch.rand(num_nodes, device=device)
+        lowest = scatter(draw, data.batch, dim=0, reduce='min', dim_size=num_graphs)
+        selected = (draw < self.fidelity_subset_fraction) | (draw <= lowest[data.batch])
+        # the channel in which the subset of a graph is switched off
+        channel = torch.randint(0, 2, (num_graphs, ), device=device)
+
+        mask_out = torch.ones_like(info['node_importance'], dtype=torch.float32)
+        mask_out[selected, channel[data.batch][selected]] = 0.0
+
+        out_part = self.forward(data, node_mask=mask_out)['graph_output']
+        # deviation: (B, ) - how much the removed part contributed to the prediction
+        deviation = (info['graph_output'] - out_part).view(num_graphs, -1)[:, 0]
+        fidelity = torch.where(channel == 1, deviation, -deviation)
+
+        return torch.mean(F.relu(-fidelity))
+
     def training_fidelity(self,
                           data: Data,
                           info: dict,
@@ -2089,7 +2195,7 @@ class Megan(MveMixin, AbstractGraphModel):
                     loss_expl += loss_diff[sample_mask].mean()
                 else:
                     loss_expl += loss_diff.mean()
-                loss_expl += loss_off
+                loss_expl += self.off_channel_factor * loss_off
 
             values_pred_ = info['edge_importance']
             values_true_ = values_true[data.batch[data.edge_index[0]]]
@@ -2162,7 +2268,7 @@ class Megan(MveMixin, AbstractGraphModel):
                 self.log('margin_met', margin_met,
                          prog_bar=False, on_epoch=True, on_step=False)
 
-                loss_expl = loss_diff.mean() + loss_off
+                loss_expl = loss_diff.mean() + self.off_channel_factor * loss_off
                         
         return loss_expl
     

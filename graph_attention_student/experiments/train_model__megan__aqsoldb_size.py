@@ -98,6 +98,15 @@ RDT_USE_RAW: bool = True
 RDT_WARMUP: float = 0.0
 RDT_RAMP: float = 0.0
 RDT_SAMPLES: int = 1
+# :param FIDELITY_SUBSET_FACTOR: weight of the subset fidelity term (switch a random part of one channel off:
+#       the prediction has to move against that channel's direction). 0 = off, the behaviour of every arm
+#       before the off-channel work.
+FIDELITY_SUBSET_FACTOR: float = 0.0
+# :param FIDELITY_SUBSET_FRACTION: probability with which an atom is part of the switched-off subset.
+FIDELITY_SUBSET_FRACTION: float = 0.15
+# :param OFF_CHANNEL_FACTOR: weight of the off-channel exclusivity term of the difference-margin objective.
+#       1 = the original behaviour.
+OFF_CHANNEL_FACTOR: float = 1.0
 POLAR_FACTOR: float = 0.3
 SPREAD_FACTOR: float = 0.5
 IMPORTANCE_OFFSET: float = 1.0
