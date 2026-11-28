@@ -1,5 +1,443 @@
 [
  {
+  "run": "normal",
+  "margin_scale": 8.0,
+  "target_std": 2.3314578778192225,
+  "demand_median": 5.219441077178043,
+  "demand_p90": 13.000155654588523,
+  "demand_gt_hetero": 0.594488188976378,
+  "demand_gt_polar": 0.39763779527559057,
+  "demand_gt_atoms": 0.12992125984251968,
+  "net_mass_vs_z_spearman": 0.8849616365435545,
+  "net_mass_per_z": 10.789996658628128,
+  "marked_atoms_mean": 12.433070866141732,
+  "marked_share_mean": 0.8019221158535591,
+  "empty_masks": 0.009186351706036745,
+  "by_z": [
+   {
+    "z": "(-9,-1]",
+    "molecules": 42,
+    "nonpolar_c_red": 0.0,
+    "nonpolar_c_blue": 0.9557739557739557,
+    "hetero_red": 0.07860262008733625,
+    "hetero_blue": 0.8951965065502183
+   },
+   {
+    "z": "(-1,-0.3]",
+    "molecules": 64,
+    "nonpolar_c_red": 0.02763819095477387,
+    "nonpolar_c_blue": 0.7311557788944724,
+    "hetero_red": 0.2054380664652568,
+    "hetero_blue": 0.6827794561933535
+   },
+   {
+    "z": "(-0.3,0.3]",
+    "molecules": 55,
+    "nonpolar_c_red": 0.11162790697674418,
+    "nonpolar_c_blue": 0.39069767441860465,
+    "hetero_red": 0.38125,
+    "hetero_blue": 0.440625
+   },
+   {
+    "z": "(0.3,1]",
+    "molecules": 24,
+    "nonpolar_c_red": 0.25,
+    "nonpolar_c_blue": 0.23958333333333334,
+    "hetero_red": 0.41208791208791207,
+    "hetero_blue": 0.24725274725274726
+   },
+   {
+    "z": "(1,9]",
+    "molecules": 6,
+    "nonpolar_c_red": 0.5714285714285714,
+    "nonpolar_c_blue": 0.0,
+    "hetero_red": 0.78125,
+    "hetero_blue": 0.09375
+   }
+  ],
+  "between_molecule_variance": 0.648461416944017,
+  "molecule_mean_vs_z_spearman": 0.9385678063313492,
+  "both_colours": {
+   "(0,0.3]": 0.7164948453608248,
+   "(0.3,1]": 0.4276315789473684,
+   "(1,9]": 0.12280701754385964
+  },
+  "within_auc_above": 0.6810599911850398,
+  "within_auc_below": 0.6297541996427898,
+  "within_auc": 0.6576477226737812,
+  "val_r2": 0.8129365111890847,
+  "val_mae": 0.6555509539305803,
+  "test_r2": 0.8279004498952216,
+  "test_mae": 0.6667457944326676,
+  "diag_val": "PASS",
+  "auc_val": 0.9113
+ },
+ {
+  "run": "normal__s43",
+  "margin_scale": 8.0,
+  "target_std": 2.3314578778192225,
+  "demand_median": 5.219441077178043,
+  "demand_p90": 13.000155654588523,
+  "demand_gt_hetero": 0.594488188976378,
+  "demand_gt_polar": 0.39763779527559057,
+  "demand_gt_atoms": 0.12992125984251968,
+  "net_mass_vs_z_spearman": 0.8499267056108215,
+  "net_mass_per_z": 10.7260683574824,
+  "marked_atoms_mean": 13.358267716535433,
+  "marked_share_mean": 0.8620164502245579,
+  "empty_masks": 0.0013123359580052493,
+  "by_z": [
+   {
+    "z": "(-9,-1]",
+    "molecules": 51,
+    "nonpolar_c_red": 0.0022471910112359553,
+    "nonpolar_c_blue": 0.9393258426966292,
+    "hetero_red": 0.09854014598540146,
+    "hetero_blue": 0.8540145985401459
+   },
+   {
+    "z": "(-1,-0.3]",
+    "molecules": 72,
+    "nonpolar_c_red": 0.08878504672897196,
+    "nonpolar_c_blue": 0.705607476635514,
+    "hetero_red": 0.2774725274725275,
+    "hetero_blue": 0.5879120879120879
+   },
+   {
+    "z": "(-0.3,0.3]",
+    "molecules": 52,
+    "nonpolar_c_red": 0.22535211267605634,
+    "nonpolar_c_blue": 0.3755868544600939,
+    "hetero_red": 0.4367816091954023,
+    "hetero_blue": 0.34195402298850575
+   },
+   {
+    "z": "(0.3,1]",
+    "molecules": 12,
+    "nonpolar_c_red": 0.7941176470588235,
+    "nonpolar_c_blue": 0.0,
+    "hetero_red": 0.6470588235294118,
+    "hetero_blue": 0.09803921568627451
+   },
+   {
+    "z": "(1,9]",
+    "molecules": 4,
+    "nonpolar_c_red": 1.0,
+    "nonpolar_c_blue": 0.0,
+    "hetero_red": 0.8421052631578947,
+    "hetero_blue": 0.10526315789473684
+   }
+  ],
+  "between_molecule_variance": 0.6480369735768698,
+  "molecule_mean_vs_z_spearman": 0.9344010979085485,
+  "both_colours": {
+   "(0,0.3]": 0.743455497382199,
+   "(0.3,1]": 0.45098039215686275,
+   "(1,9]": 0.20869565217391303
+  },
+  "within_auc_above": 0.7011685464353072,
+  "within_auc_below": 0.6549228608603642,
+  "within_auc": 0.6777571833278494,
+  "val_r2": 0.8304707076443929,
+  "val_mae": 0.6189054449600357,
+  "test_r2": 0.8342134515600056,
+  "test_mae": 0.6581406521833997,
+  "diag_val": "PASS",
+  "auc_val": 0.8985000000000001
+ },
+ {
+  "run": "normal__s44",
+  "margin_scale": 8.0,
+  "target_std": 2.3314578778192225,
+  "demand_median": 5.219441077178043,
+  "demand_p90": 13.000155654588523,
+  "demand_gt_hetero": 0.594488188976378,
+  "demand_gt_polar": 0.39763779527559057,
+  "demand_gt_atoms": 0.12992125984251968,
+  "net_mass_vs_z_spearman": 0.8541888282120469,
+  "net_mass_per_z": 10.530071442897947,
+  "marked_atoms_mean": 12.711286089238845,
+  "marked_share_mean": 0.8286832746187771,
+  "empty_masks": 0.0026246719160104987,
+  "by_z": [
+   {
+    "z": "(-9,-1]",
+    "molecules": 54,
+    "nonpolar_c_red": 0.02526315789473684,
+    "nonpolar_c_blue": 0.9136842105263158,
+    "hetero_red": 0.07260726072607261,
+    "hetero_blue": 0.8118811881188119
+   },
+   {
+    "z": "(-1,-0.3]",
+    "molecules": 64,
+    "nonpolar_c_red": 0.06111111111111111,
+    "nonpolar_c_blue": 0.6861111111111111,
+    "hetero_red": 0.29042904290429045,
+    "hetero_blue": 0.5148514851485149
+   },
+   {
+    "z": "(-0.3,0.3]",
+    "molecules": 48,
+    "nonpolar_c_red": 0.1483050847457627,
+    "nonpolar_c_blue": 0.3516949152542373,
+    "hetero_red": 0.41,
+    "hetero_blue": 0.2966666666666667
+   },
+   {
+    "z": "(0.3,1]",
+    "molecules": 21,
+    "nonpolar_c_red": 0.2978723404255319,
+    "nonpolar_c_blue": 0.06382978723404255,
+    "hetero_red": 0.5621621621621622,
+    "hetero_blue": 0.1837837837837838
+   },
+   {
+    "z": "(1,9]",
+    "molecules": 4,
+    "nonpolar_c_red": 1.0,
+    "nonpolar_c_blue": 0.0,
+    "hetero_red": 1.0,
+    "hetero_blue": 0.0
+   }
+  ],
+  "between_molecule_variance": 0.640112933859369,
+  "molecule_mean_vs_z_spearman": 0.939662465699003,
+  "both_colours": {
+   "(0,0.3]": 0.7300613496932515,
+   "(0.3,1]": 0.4268292682926829,
+   "(1,9]": 0.1652892561983471
+  },
+  "within_auc_above": 0.7592651132092237,
+  "within_auc_below": 0.6862272850978327,
+  "within_auc": 0.7251547549825134,
+  "val_r2": 0.8270094932771199,
+  "val_mae": 0.6162675327400788,
+  "test_r2": 0.8306426961995413,
+  "test_mae": 0.6789864300355233,
+  "diag_val": "PASS",
+  "auc_val": 0.9036500000000001
+ },
+ {
+  "run": "normal__m2",
+  "margin_scale": 2.0,
+  "target_std": 2.3314578778192225,
+  "demand_median": 1.3048602692945108,
+  "demand_p90": 3.250038913647131,
+  "demand_gt_hetero": 0.14829396325459318,
+  "demand_gt_polar": 0.07217847769028872,
+  "demand_gt_atoms": 0.0013123359580052493,
+  "net_mass_vs_z_spearman": 0.9129347520392849,
+  "net_mass_per_z": 8.49774179163781,
+  "marked_atoms_mean": 13.60236220472441,
+  "marked_share_mean": 0.8621393715330067,
+  "empty_masks": 0.0026246719160104987,
+  "by_z": [
+   {
+    "z": "(-9,-1]",
+    "molecules": 53,
+    "nonpolar_c_red": 0.013972055888223553,
+    "nonpolar_c_blue": 0.936127744510978,
+    "hetero_red": 0.5161290322580645,
+    "hetero_blue": 0.43727598566308246
+   },
+   {
+    "z": "(-1,-0.3]",
+    "molecules": 65,
+    "nonpolar_c_red": 0.04242424242424243,
+    "nonpolar_c_blue": 0.7545454545454545,
+    "hetero_red": 0.6242038216560509,
+    "hetero_blue": 0.267515923566879
+   },
+   {
+    "z": "(-0.3,0.3]",
+    "molecules": 52,
+    "nonpolar_c_red": 0.0778688524590164,
+    "nonpolar_c_blue": 0.6885245901639344,
+    "hetero_red": 0.6836158192090396,
+    "hetero_blue": 0.20903954802259886
+   },
+   {
+    "z": "(0.3,1]",
+    "molecules": 16,
+    "nonpolar_c_red": 0.12195121951219512,
+    "nonpolar_c_blue": 0.3170731707317073,
+    "hetero_red": 0.7698412698412699,
+    "hetero_blue": 0.047619047619047616
+   },
+   {
+    "z": "(1,9]",
+    "molecules": 5,
+    "nonpolar_c_red": 0.5714285714285714,
+    "nonpolar_c_blue": 0.0,
+    "hetero_red": 0.8679245283018868,
+    "hetero_blue": 0.0
+   }
+  ],
+  "between_molecule_variance": 0.37352908139857716,
+  "molecule_mean_vs_z_spearman": 0.9341921251272058,
+  "both_colours": {
+   "(0,0.3]": 0.9352941176470588,
+   "(0.3,1]": 0.7725856697819314,
+   "(1,9]": 0.4628099173553719
+  },
+  "within_auc_above": 0.9059569455137799,
+  "within_auc_below": 0.8450811214733578,
+  "within_auc": 0.8757903161318952,
+  "val_r2": 0.8375371811514143,
+  "val_mae": 0.601899349680237,
+  "test_r2": 0.8441821785004515,
+  "test_mae": 0.640630226311416,
+  "diag_val": "PASS",
+  "auc_val": 0.8529500000000001
+ },
+ {
+  "run": "normal__m2__s43",
+  "margin_scale": 2.0,
+  "target_std": 2.3314578778192225,
+  "demand_median": 1.3048602692945108,
+  "demand_p90": 3.250038913647131,
+  "demand_gt_hetero": 0.14829396325459318,
+  "demand_gt_polar": 0.07217847769028872,
+  "demand_gt_atoms": 0.0013123359580052493,
+  "net_mass_vs_z_spearman": 0.8893245705436442,
+  "net_mass_per_z": 8.471256207293226,
+  "marked_atoms_mean": 13.835958005249344,
+  "marked_share_mean": 0.8823475033840482,
+  "empty_masks": 0.0,
+  "by_z": [
+   {
+    "z": "(-9,-1]",
+    "molecules": 61,
+    "nonpolar_c_red": 0.01859504132231405,
+    "nonpolar_c_blue": 0.9214876033057852,
+    "hetero_red": 0.5107033639143731,
+    "hetero_blue": 0.44036697247706424
+   },
+   {
+    "z": "(-1,-0.3]",
+    "molecules": 64,
+    "nonpolar_c_red": 0.07474226804123711,
+    "nonpolar_c_blue": 0.7654639175257731,
+    "hetero_red": 0.6805111821086262,
+    "hetero_blue": 0.23003194888178913
+   },
+   {
+    "z": "(-0.3,0.3]",
+    "molecules": 41,
+    "nonpolar_c_red": 0.14857142857142858,
+    "nonpolar_c_blue": 0.7314285714285714,
+    "hetero_red": 0.7308970099667774,
+    "hetero_blue": 0.15282392026578073
+   },
+   {
+    "z": "(0.3,1]",
+    "molecules": 20,
+    "nonpolar_c_red": 0.2028985507246377,
+    "nonpolar_c_blue": 0.4782608695652174,
+    "hetero_red": 0.7651515151515151,
+    "hetero_blue": 0.03787878787878788
+   },
+   {
+    "z": "(1,9]",
+    "molecules": 5,
+    "nonpolar_c_red": 0.5714285714285714,
+    "nonpolar_c_blue": 0.0,
+    "hetero_red": 0.8867924528301887,
+    "hetero_blue": 0.0
+   }
+  ],
+  "between_molecule_variance": 0.40031594667278064,
+  "molecule_mean_vs_z_spearman": 0.9306989843909265,
+  "both_colours": {
+   "(0,0.3]": 0.9397590361445783,
+   "(0.3,1]": 0.7283950617283951,
+   "(1,9]": 0.5081967213114754
+  },
+  "within_auc_above": 0.9164218788574372,
+  "within_auc_below": 0.8618294318944821,
+  "within_auc": 0.888006558869589,
+  "val_r2": 0.8343882065242326,
+  "val_mae": 0.6088582828976409,
+  "test_r2": 0.8408863743583587,
+  "test_mae": 0.6430807355215492,
+  "diag_val": "PASS",
+  "auc_val": 0.8548
+ },
+ {
+  "run": "normal__m2__s44",
+  "margin_scale": 2.0,
+  "target_std": 2.3314578778192225,
+  "demand_median": 1.3048602692945108,
+  "demand_p90": 3.250038913647131,
+  "demand_gt_hetero": 0.14829396325459318,
+  "demand_gt_polar": 0.07217847769028872,
+  "demand_gt_atoms": 0.0013123359580052493,
+  "net_mass_vs_z_spearman": 0.8889680556558118,
+  "net_mass_per_z": 8.304487453783983,
+  "marked_atoms_mean": 13.94750656167979,
+  "marked_share_mean": 0.8917404999976103,
+  "empty_masks": 0.0,
+  "by_z": [
+   {
+    "z": "(-9,-1]",
+    "molecules": 54,
+    "nonpolar_c_red": 0.0189873417721519,
+    "nonpolar_c_blue": 0.930379746835443,
+    "hetero_red": 0.5340136054421769,
+    "hetero_blue": 0.3979591836734694
+   },
+   {
+    "z": "(-1,-0.3]",
+    "molecules": 61,
+    "nonpolar_c_red": 0.07651715039577836,
+    "nonpolar_c_blue": 0.7097625329815304,
+    "hetero_red": 0.6283783783783784,
+    "hetero_blue": 0.23310810810810811
+   },
+   {
+    "z": "(-0.3,0.3]",
+    "molecules": 45,
+    "nonpolar_c_red": 0.11413043478260869,
+    "nonpolar_c_blue": 0.6304347826086957,
+    "hetero_red": 0.718213058419244,
+    "hetero_blue": 0.15463917525773196
+   },
+   {
+    "z": "(0.3,1]",
+    "molecules": 25,
+    "nonpolar_c_red": 0.2876712328767123,
+    "nonpolar_c_blue": 0.5068493150684932,
+    "hetero_red": 0.8108108108108109,
+    "hetero_blue": 0.07567567567567568
+   },
+   {
+    "z": "(1,9]",
+    "molecules": 6,
+    "nonpolar_c_red": 0.46153846153846156,
+    "nonpolar_c_blue": 0.07692307692307693,
+    "hetero_red": 0.7833333333333333,
+    "hetero_blue": 0.016666666666666666
+   }
+  ],
+  "between_molecule_variance": 0.39669372975739015,
+  "molecule_mean_vs_z_spearman": 0.9258187308799567,
+  "both_colours": {
+   "(0,0.3]": 0.9590643274853801,
+   "(0.3,1]": 0.7539936102236422,
+   "(1,9]": 0.4765625
+  },
+  "within_auc_above": 0.9201568087637993,
+  "within_auc_below": 0.8630321640768122,
+  "within_auc": 0.8926636642620409,
+  "val_r2": 0.825762552415997,
+  "val_mae": 0.6288584037975149,
+  "test_r2": 0.8371204146622518,
+  "test_mae": 0.6498216059016768,
+  "diag_val": "PASS",
+  "auc_val": 0.85315
+ },
+ {
   "run": "residual",
   "margin_scale": 8.0,
   "target_std": 1.809922718225934,

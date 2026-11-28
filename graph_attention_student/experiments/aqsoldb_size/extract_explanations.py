@@ -29,6 +29,8 @@ PROCESSING_PATH = PATH.parent.parent / 'assets' / 'molecule_processing.py'
 
 ARMS = {
     'normal': {'target_mode': 'logs', 'column': 'logs'},
+    # the normal model with DIFFERENCE_MARGIN_SCALE 2 instead of 8
+    'normal__m2': {'target_mode': 'logs', 'column': 'logs'},
     'per_volume': {'target_mode': 'per_volume', 'column': 'logs_per_vx'},
     'residual': {'target_mode': 'residual', 'column': 'residual'},
     # the residual model that also gets the standardised volume and size-MLP prediction as graph-level inputs

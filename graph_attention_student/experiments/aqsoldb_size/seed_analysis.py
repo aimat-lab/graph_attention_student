@@ -1,6 +1,6 @@
 """
-Seed robustness of the normal, the residual, the residual + size input (concat) and the residual model with
-margin scale 2 (residual__m2) on AqSolDB.
+Seed robustness of the normal and the residual model at margin scale 8 and 2 (normal__m2, residual__m2) and of
+the residual + size input (concat) model on AqSolDB.
 
     PYTHONPATH=<worktree> python seed_analysis.py
 
@@ -44,7 +44,7 @@ DATA_PATH = PATH / 'data'
 RESULTS = PATH.parent / 'results'
 PROCESSING_PATH = PATH.parent.parent / 'assets' / 'molecule_processing.py'
 
-ARMS = ['normal', 'residual', 'residual_in_concat', 'residual__m2']
+ARMS = ['normal', 'normal__m2', 'residual', 'residual__m2', 'residual_in_concat']
 SEEDS = [42, 43, 44]
 SMALL, LARGE = 9, 20
 BINS = ['<=9', '10-14', '15-19', '>=20']
