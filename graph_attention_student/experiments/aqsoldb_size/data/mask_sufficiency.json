@@ -60,6 +60,16 @@
   "mask_marked": 0.2788059222914804
  },
  {
+  "run": "residual__m2__rdt06",
+  "kept": 0.4466196298599243,
+  "mask": 0.3510922288665813,
+  "shuffled": 0.48929084843634585,
+  "nothing_kept": 0.7871101180473766,
+  "unmarked_molecules": 0.06036745406824151,
+  "mask_unmarked": 0.563286286532193,
+  "mask_marked": 0.33745964974281295
+ },
+ {
   "run": "residual__m2__rdt03",
   "kept": 0.35801640152931213,
   "mask": 0.4512425270886885,
@@ -68,6 +78,26 @@
   "unmarked_molecules": 0.11417322834645671,
   "mask_unmarked": 0.6013448522772473,
   "mask_marked": 0.4318960051754965
+ },
+ {
+  "run": "residual__m2__rdt03__s43",
+  "kept": 0.3781394958496094,
+  "mask": 0.39691037730794043,
+  "shuffled": 0.5321158356825758,
+  "nothing_kept": 0.7635681778822158,
+  "unmarked_molecules": 0.08661417322834641,
+  "mask_unmarked": 0.5366288268542393,
+  "mask_marked": 0.3836612139888949
+ },
+ {
+  "run": "residual__m2__rdt03__s44",
+  "kept": 0.35778844356536865,
+  "mask": 0.3913282736601643,
+  "shuffled": 0.520360771383124,
+  "nothing_kept": 0.7722452782559821,
+  "unmarked_molecules": 0.11154855643044614,
+  "mask_unmarked": 0.49103189451391177,
+  "mask_marked": 0.37881009378930985
  },
  {
   "run": "residual__m2__rdt0",

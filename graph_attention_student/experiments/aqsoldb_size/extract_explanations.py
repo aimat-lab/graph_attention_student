@@ -41,7 +41,8 @@ ARMS = {
     'residual__m2__s44': {'target_mode': 'residual', 'column': 'residual'},
     'residual__m1': {'target_mode': 'residual', 'column': 'residual'},
     'residual__m05': {'target_mode': 'residual', 'column': 'residual'},
-    # margin scale 2 with the RDT weight lowered from 1.0 to 0.3 and to 0
+    # margin scale 2 with the RDT weight lowered from 1.0 to 0.6, 0.3 and 0
+    'residual__m2__rdt06': {'target_mode': 'residual', 'column': 'residual'},
     'residual__m2__rdt03': {'target_mode': 'residual', 'column': 'residual'},
     'residual__m2__rdt0': {'target_mode': 'residual', 'column': 'residual'},
 }
