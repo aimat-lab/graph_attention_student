@@ -608,6 +608,14 @@ def train_model(e: Experiment,
                     if 'RDT_WARMUP' in e.parameters else 0.0),
         rdt_ramp=(e.RDT_RAMP
                   if 'RDT_RAMP' in e.parameters else 0.3),
+        # The subset fidelity term and the weight of the off-channel term (see the Megan attributes
+        # of the same names); both fall back to the values that leave training unchanged.
+        fidelity_subset_factor=(e.FIDELITY_SUBSET_FACTOR
+                                if 'FIDELITY_SUBSET_FACTOR' in e.parameters else 0.0),
+        fidelity_subset_fraction=(e.FIDELITY_SUBSET_FRACTION
+                                  if 'FIDELITY_SUBSET_FRACTION' in e.parameters else 0.15),
+        off_channel_factor=(e.OFF_CHANNEL_FACTOR
+                            if 'OFF_CHANNEL_FACTOR' in e.parameters else 1.0),
         prediction_mode=e.DATASET_TYPE,
         prediction_factor=e.PREDICTION_FACTOR,
         normalize_embedding=e.NORMALIZE_EMBEDDING,
