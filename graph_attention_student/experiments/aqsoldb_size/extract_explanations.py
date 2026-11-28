@@ -53,6 +53,10 @@ ARMS = {
     'residual__m2__off03': {'target_mode': 'residual', 'column': 'residual'},
     'residual__m2__fs5__off03': {'target_mode': 'residual', 'column': 'residual'},
     'residual__m2__fs5__off0': {'target_mode': 'residual', 'column': 'residual'},
+    'residual__m2__fs5__off07': {'target_mode': 'residual', 'column': 'residual'},
+    'residual__m2__fs5__off05': {'target_mode': 'residual', 'column': 'residual'},
+    'residual__m2__fs5__off03__s43': {'target_mode': 'residual', 'column': 'residual'},
+    'residual__m2__fs5__off03__s44': {'target_mode': 'residual', 'column': 'residual'},
 }
 
 
