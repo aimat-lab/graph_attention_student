@@ -16,7 +16,8 @@ There is no ground truth for the explanations of this dataset. Reported are
   share of molecules without any marked atom and with both colours; separately for molecules predicted
   mutagenic and non-mutagenic the mean number of atoms marked in each colour, the share of the molecule
   marked and the share of molecules without any mark; the share of the mutagenic marks that sit on alert
-  atoms; and the share of all marked atoms whose removal changes the probability of their class by less
+  atoms; the share of the alert-carrying molecules predicted mutagenic in which at least one alert atom is
+  marked mutagenic; and the share of all marked atoms whose removal changes the probability of their class by less
   than SMALL_EFFECT (marks that do not matter on their own);
 - direction of whole channels: the share of molecules in which switching a channel off lowers the predicted
   probability of that channel's class. Probabilities are the model's own (mean of the evidential Dirichlet),
@@ -210,6 +211,10 @@ def evaluate(run: str, data: dict) -> dict:
         row[f'share_marked__{name}'] = float(((n_mut + n_non)[sel] / sizes[sel]).mean())
         row[f'unmarked__{name}'] = float(np.mean((n_mut + n_non)[sel] == 0))
     row['red_marks_on_alert'] = float(np.concatenate(alerts)[np.concatenate(mut)].mean()) if np.concatenate(mut).any() else float('nan')
+    # molecules predicted mutagenic that carry an alert: is at least one alert atom marked mutagenic?
+    hits = [bool(mut[g][alerts[g]].any()) for g in range(len(alerts)) if pred[g] == 1 and alerts[g].any()]
+    row['alert_hit__pred_mutagenic'] = float(np.mean(hits))
+    row['red_atoms_when_marked__pred_mutagenic'] = float(n_mut[(pred == 1) & (n_mut > 0)].mean())
     direction = channel_direction(model, graphs, base)
     row['channel_direction_non_mutagenic'], row['channel_direction_mutagenic'] = direction
     row.update({f'atoms_{k}': v for k, v in single_atom_direction(model, graphs, importance, base).items()})
