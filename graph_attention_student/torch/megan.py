@@ -526,11 +526,15 @@ class Megan(MveMixin, AbstractGraphModel):
         #       pooling (node_mask, the same mechanism as the leave-one-out deviation), and the
         #       prediction has to move against the channel's direction: down when part of the
         #       positive channel is removed, up when part of the negative one is. For classification
-        #       the fidelity of the removed part is the same quantity the fidelity term uses for a
-        #       whole channel: the fall of the channel's own class logit minus the fall of the other
-        #       logits. The loss is the mean of relu(-fidelity). A node whose term in a channel acts
-        #       against that channel is thereby pushed out of it, or the model changes so that the
-        #       term acts with it.
+        #       the fidelity of the removed part is the fall of the predicted PROBABILITY of the
+        #       channel's class, not of its raw output. The raw output is the wrong quantity there:
+        #       with the evidential loss a strongly negative output carries no evidence, the
+        #       prediction ignores how it moves, and a test on raw outputs can be met for free by
+        #       pushing a class into that range - measured on mutagenicity, the non-mutagenic output
+        #       went to -8 within two epochs and every molecule was predicted mutagenic from then on.
+        #       The loss is the mean of relu(-fidelity). A node whose term in a channel acts against
+        #       that channel is thereby pushed out of it, or the model changes so that the term acts
+        #       with it.
         #
         #       Meant to be combined with a lowered off_channel_factor, so that a node pushed out of
         #       the channel of its graph's side may be shown in the other one.
@@ -1901,6 +1905,24 @@ class Megan(MveMixin, AbstractGraphModel):
 
         return loss_cont
     
+    def class_probabilities(self, output: torch.Tensor) -> torch.Tensor:
+        """
+        The class probabilities the model predicts from its raw classification ``output`` of shape
+        (B, C), in the sense of its own prediction loss: the mean of the Dirichlet distribution for
+        the evidential loss (alpha = softplus(output) + 1), independent sigmoids for 'bce', and a
+        softmax otherwise.
+
+        :param output: The raw output of the final layer.
+
+        :returns: A tensor of shape (B, C).
+        """
+        if isinstance(self.loss_pred, EvidentialLoss):
+            alpha = F.softplus(output) + 1.0
+            return alpha / alpha.sum(dim=-1, keepdim=True)
+        if self.prediction_mode == 'bce':
+            return torch.sigmoid(output)
+        return torch.softmax(output, dim=-1)
+
     def training_fidelity_subset(self,
                                  data: Data,
                                  info: dict,
@@ -1915,9 +1937,9 @@ class Megan(MveMixin, AbstractGraphModel):
 
         - regression (channel 0 negative, channel 1 positive): f - f_part for the positive channel
           and f_part - f for the negative one,
-        - classification (one channel per class): the fall of the channel's own class logit minus
-          the fall of all other logits, the definition ``training_fidelity`` uses for a whole
-          channel.
+        - classification (one channel per class): the fall of the predicted probability of the
+          channel's class (``class_probabilities``), so that the test is about what the prediction
+          uses and cannot be met in a range of the raw outputs that the prediction ignores.
 
         It is positive when the removed part was acting in its channel's direction. The loss is the
         mean of relu(-fidelity) over the graphs.
@@ -1946,16 +1968,19 @@ class Megan(MveMixin, AbstractGraphModel):
         mask_out[selected, channel[data.batch][selected]] = 0.0
 
         out_part = self.forward(data, node_mask=mask_out)['graph_output']
-        # deviation: (B, O) - how much the removed part contributed to each output
-        deviation = (info['graph_output'] - out_part).view(num_graphs, -1)
         if regression:
-            fidelity = torch.where(channel == 1, deviation[:, 0], -deviation[:, 0])
+            # deviation: (B, ) - how much the removed part contributed to the prediction
+            deviation = (info['graph_output'] - out_part).view(num_graphs, -1)[:, 0]
+            fidelity = torch.where(channel == 1, deviation, -deviation)
         else:
-            assert deviation.shape[1] == self.num_channels, (
+            assert out_part.shape[-1] == self.num_channels, (
                 'for classification the subset fidelity term needs one channel per class'
             )
-            own = deviation.gather(1, channel.view(-1, 1)).squeeze(1)
-            fidelity = own - (deviation.sum(dim=1) - own)
+            # deviation: (B, C) - how much the removed part contributed to each class probability
+            deviation = (
+                self.class_probabilities(info['graph_output']) - self.class_probabilities(out_part)
+            ).view(num_graphs, -1)
+            fidelity = deviation.gather(1, channel.view(-1, 1)).squeeze(1)
 
         return torch.mean(F.relu(-fidelity))
 

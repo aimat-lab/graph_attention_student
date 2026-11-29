@@ -14,17 +14,18 @@ There is no ground truth for the explanations of this dataset. Reported are
 - prediction: accuracy, macro F1 and ROC AUC on the test molecules;
 - size of the masks: share of the atoms marked (importance >= 0.5) in each channel, in both channels, the
   share of molecules without any marked atom and with both colours;
-- direction of whole channels (the diagnostic's fidelity sign): the share of molecules in which switching a
-  channel off moves the prediction away from that channel's class;
-- direction of single atoms: a marked atom is switched off in its channel's pooling and its term should act
-  for the channel's class; reported is the share acting against it;
+- direction of whole channels: the share of molecules in which switching a channel off lowers the predicted
+  probability of that channel's class. Probabilities are the model's own (mean of the evidential Dirichlet),
+  not raw outputs: a raw output far below zero carries no evidence and its changes do not reach the prediction;
+- direction of single atoms: a marked atom is switched off in its channel's pooling and the probability of the
+  channel's class should fall; reported is the share for which it rises by more than TERM_TAU;
 - structural alerts as a proxy: atoms of classical mutagenicity alerts (ALERTS, SMARTS) - how they are
   marked in molecules predicted mutagenic and in molecules predicted non-mutagenic (where the alert pulls
   against the molecule's side), how often other atoms are marked mutagenic, and the AUC with which the net
   importance (mutagenic minus non-mutagenic) ranks alert atoms above the other atoms of the same molecule;
 - sufficiency: unmarked atoms are replaced by random atoms as in the RDT term (blend with the larger raw
   importance of the two channels); share of molecules whose predicted class flips and the mean change of the
-  logit difference.
+  predicted probability of the mutagenic class.
 """
 import json
 import pathlib
@@ -46,7 +47,7 @@ DATASET = pathlib.Path('/media/ssd2/.visual_graph_datasets/datasets/mutag/000000
 BASELINE = pathlib.Path('/media/ssd2/Programming/graph_attention_student/graph_attention_student/experiments/results/'
                         'vgd_torch__megan__mutagenicity__rdt_m40/debug')
 DEFAULT_RUNS = ['baseline'] + [f'{arm}__rep{i}' for arm in ('base', 'fs5', 'fs5__off05', 'off05') for i in (1, 2, 3)]
-TERM_TAU = 0.02
+TERM_TAU = 0.005
 DRAWS = 5
 
 # classical structural alerts for mutagenicity (after Ashby and Kazius et al.); every matched atom counts
@@ -113,6 +114,12 @@ def logits_of(model, graphs: list) -> np.ndarray:
     return np.array([np.asarray(i['graph_output']).reshape(-1) for i in model.forward_graphs(graphs)])
 
 
+def probabilities(model, output: np.ndarray) -> np.ndarray:
+    """The model's own class probabilities for raw outputs of shape (N, 2)."""
+    with torch.no_grad():
+        return model.class_probabilities(torch.as_tensor(output, dtype=torch.float32)).numpy()
+
+
 def channel_direction(model, graphs: list, base: np.ndarray) -> list:
     """Share of the molecules in which switching channel c off lowers logit c relative to the other logit."""
     out = []
@@ -123,8 +130,7 @@ def channel_direction(model, graphs: list, base: np.ndarray) -> list:
                 mask = torch.ones((data.x.shape[0], 2))
                 mask[:, channel] = 0.0
                 parts.append(model.forward(data, node_mask=mask)['graph_output'].numpy())
-        deviation = base - np.concatenate(parts)
-        fidelity = deviation[:, channel] - deviation[:, 1 - channel]
+        fidelity = (probabilities(model, base) - probabilities(model, np.concatenate(parts)))[:, channel]
         out.append(float(np.mean(fidelity > 0)))
     return out
 
@@ -151,8 +157,8 @@ def single_atom_direction(model, graphs: list, importance: list, base: np.ndarra
             cursor += num_graphs
     out = np.concatenate(outs)
     channel = np.array([c for _, _, c in specs])
-    deviation = np.array([base[g] for g, _, _ in specs]) - out
-    fidelity = np.where(channel == 1, deviation[:, 1] - deviation[:, 0], deviation[:, 0] - deviation[:, 1])
+    deviation = probabilities(model, np.array([base[g] for g, _, _ in specs])) - probabilities(model, out)
+    fidelity = np.where(channel == 1, deviation[:, 1], deviation[:, 0])
     return {f'against_{c}': float(np.mean(fidelity[channel == c] < -TERM_TAU)) if (channel == c).any() else float('nan')
             for c in range(2)}
 
@@ -166,7 +172,7 @@ def evaluate(run: str, data: dict) -> dict:
     base = np.array([np.asarray(i['graph_output']).reshape(-1) for i in infos])
     importance = [np.asarray(i['node_importance']) for i in infos]
     pred = base.argmax(axis=1)
-    margin = base[:, 1] - base[:, 0]
+    prob = probabilities(model, base)[:, 1]              # predicted probability of the mutagenic class
 
     non = [(x[:, 0] >= 0.5) & (x[:, 0] > x[:, 1]) for x in importance]       # shown as non-mutagenic
     mut = [(x[:, 1] >= 0.5) & (x[:, 1] >= x[:, 0]) for x in importance]      # shown as mutagenic
@@ -176,7 +182,8 @@ def evaluate(run: str, data: dict) -> dict:
         'settings': f'subset fidelity {model.fidelity_subset_factor:g}, off-channel {model.off_channel_factor:g}, margin {model.difference_margin_scale:g}',
         'accuracy': float(np.mean(pred == labels)),
         'f1_macro': float(f1_score(labels, pred, average='macro')),
-        'roc_auc': float(roc_auc_score(labels, margin)),
+        'roc_auc': float(roc_auc_score(labels, prob)),
+        'predicted_mutagenic': float(np.mean(pred == 1)),
         'atoms_marked': float(np.mean(all_x.max(axis=1) >= 0.5)),
         'atoms_non_mutagenic': float(np.mean(np.concatenate(non))),
         'atoms_mutagenic': float(np.mean(np.concatenate(mut))),
@@ -228,10 +235,9 @@ def evaluate(run: str, data: dict) -> dict:
             blended.append({**g, 'node_attributes': m * feats + (1 - m) * pool[rng.integers(0, len(pool), size=len(feats))]})
         out = logits_of(model, blended)
         flips.append(np.mean(out.argmax(axis=1) != pred))
-        shift.append(np.mean(np.abs((out[:, 1] - out[:, 0]) - margin)))
+        shift.append(np.mean(np.abs(probabilities(model, out)[:, 1] - prob)))
     row['sufficiency_class_flips'] = float(np.mean(flips))
-    row['sufficiency_margin_shift'] = float(np.mean(shift))
-    row['margin_abs_mean'] = float(np.mean(np.abs(margin)))
+    row['sufficiency_probability_shift'] = float(np.mean(shift))
 
     if (folder / 'report.json').exists():
         report = json.load(open(folder / 'report.json'))
