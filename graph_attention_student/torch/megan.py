@@ -508,8 +508,9 @@ class Megan(MveMixin, AbstractGraphModel):
         #       what stops it from dominating before the model can predict anything at all.
         self.rdt_ramp = rdt_ramp
         # :attr fidelity_subset_factor:
-        #       Weight of the subset fidelity term (regression with a negative and a positive channel
-        #       only). 0, the default, switches it off and leaves training exactly as before.
+        #       Weight of the subset fidelity term. 0, the default, switches it off and leaves
+        #       training exactly as before. Defined for regression with a negative and a positive
+        #       channel and for classification with one channel per class.
         #
         #       The fidelity term checks the direction of a channel as a whole: switch the positive
         #       channel off and the prediction has to fall. Every other explanation term judges a
@@ -524,9 +525,12 @@ class Megan(MveMixin, AbstractGraphModel):
         #       one channel is drawn, a random subset of the nodes is switched off in that channel's
         #       pooling (node_mask, the same mechanism as the leave-one-out deviation), and the
         #       prediction has to move against the channel's direction: down when part of the
-        #       positive channel is removed, up when part of the negative one is. The loss is the
-        #       mean of relu(-fidelity). A node whose term in a channel acts against that channel is
-        #       thereby pushed out of it, or the model changes so that the term acts with it.
+        #       positive channel is removed, up when part of the negative one is. For classification
+        #       the fidelity of the removed part is the same quantity the fidelity term uses for a
+        #       whole channel: the fall of the channel's own class logit minus the fall of the other
+        #       logits. The loss is the mean of relu(-fidelity). A node whose term in a channel acts
+        #       against that channel is thereby pushed out of it, or the model changes so that the
+        #       term acts with it.
         #
         #       Meant to be combined with a lowered off_channel_factor, so that a node pushed out of
         #       the channel of its graph's side may be shown in the other one.
@@ -1902,24 +1906,30 @@ class Megan(MveMixin, AbstractGraphModel):
                                  info: dict,
                                  ) -> torch.Tensor:
         """
-        Subset fidelity loss for regression with a negative (0) and a positive (1) channel, see the
-        ``fidelity_subset_factor`` attribute.
+        Subset fidelity loss, see the ``fidelity_subset_factor`` attribute.
 
         For every graph of the batch one channel is drawn at random and a random subset of the
         graph's nodes (each with probability ``fidelity_subset_fraction``, at least one) is switched
-        off in that channel's pooling through ``node_mask``. With f the prediction of the unchanged
-        forward pass and f_part the prediction with the subset switched off, the fidelity of the
-        part is f - f_part for the positive channel and f_part - f for the negative one: positive
-        when the removed part was acting in its channel's direction. The loss is the mean of
-        relu(-fidelity) over the graphs.
+        off in that channel's pooling through ``node_mask``. With f the output of the unchanged
+        forward pass and f_part the output with the subset switched off, the fidelity of the part is
+
+        - regression (channel 0 negative, channel 1 positive): f - f_part for the positive channel
+          and f_part - f for the negative one,
+        - classification (one channel per class): the fall of the channel's own class logit minus
+          the fall of all other logits, the definition ``training_fidelity`` uses for a whole
+          channel.
+
+        It is positive when the removed part was acting in its channel's direction. The loss is the
+        mean of relu(-fidelity) over the graphs.
 
         :param data: The batch of the current training step.
         :param info: The result of the forward pass on that batch.
 
         :returns: The scalar loss.
         """
-        assert self.prediction_mode == 'regression' and self.num_channels == 2, (
-            'the subset fidelity term is defined for regression with a negative and a positive channel'
+        regression = self.prediction_mode == 'regression'
+        assert not regression or self.num_channels == 2, (
+            'for regression the subset fidelity term needs a negative and a positive channel'
         )
         num_nodes = data.x.shape[0]
         num_graphs = int(data.batch.max().item()) + 1
@@ -1930,15 +1940,22 @@ class Megan(MveMixin, AbstractGraphModel):
         lowest = scatter(draw, data.batch, dim=0, reduce='min', dim_size=num_graphs)
         selected = (draw < self.fidelity_subset_fraction) | (draw <= lowest[data.batch])
         # the channel in which the subset of a graph is switched off
-        channel = torch.randint(0, 2, (num_graphs, ), device=device)
+        channel = torch.randint(0, self.num_channels, (num_graphs, ), device=device)
 
         mask_out = torch.ones_like(info['node_importance'], dtype=torch.float32)
         mask_out[selected, channel[data.batch][selected]] = 0.0
 
         out_part = self.forward(data, node_mask=mask_out)['graph_output']
-        # deviation: (B, ) - how much the removed part contributed to the prediction
-        deviation = (info['graph_output'] - out_part).view(num_graphs, -1)[:, 0]
-        fidelity = torch.where(channel == 1, deviation, -deviation)
+        # deviation: (B, O) - how much the removed part contributed to each output
+        deviation = (info['graph_output'] - out_part).view(num_graphs, -1)
+        if regression:
+            fidelity = torch.where(channel == 1, deviation[:, 0], -deviation[:, 0])
+        else:
+            assert deviation.shape[1] == self.num_channels, (
+                'for classification the subset fidelity term needs one channel per class'
+            )
+            own = deviation.gather(1, channel.view(-1, 1)).squeeze(1)
+            fidelity = own - (deviation.sum(dim=1) - own)
 
         return torch.mean(F.relu(-fidelity))
 
