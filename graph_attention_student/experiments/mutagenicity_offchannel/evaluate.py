@@ -13,7 +13,11 @@ There is no ground truth for the explanations of this dataset. Reported are
 
 - prediction: accuracy, macro F1 and ROC AUC on the test molecules;
 - size of the masks: share of the atoms marked (importance >= 0.5) in each channel, in both channels, the
-  share of molecules without any marked atom and with both colours;
+  share of molecules without any marked atom and with both colours; separately for molecules predicted
+  mutagenic and non-mutagenic the mean number of atoms marked in each colour, the share of the molecule
+  marked and the share of molecules without any mark; the share of the mutagenic marks that sit on alert
+  atoms; and the share of all marked atoms whose removal changes the probability of their class by less
+  than SMALL_EFFECT (marks that do not matter on their own);
 - direction of whole channels: the share of molecules in which switching a channel off lowers the predicted
   probability of that channel's class. Probabilities are the model's own (mean of the evidential Dirichlet),
   not raw outputs: a raw output far below zero carries no evidence and its changes do not reach the prediction;
@@ -48,6 +52,7 @@ BASELINE = pathlib.Path('/media/ssd2/Programming/graph_attention_student/graph_a
                         'vgd_torch__megan__mutagenicity__rdt_m40/debug')
 DEFAULT_RUNS = ['baseline'] + [f'{arm}__rep{i}' for arm in ('base', 'fs5', 'fs5__off05', 'off05') for i in (1, 2, 3)]
 TERM_TAU = 0.005
+SMALL_EFFECT = 0.002
 DRAWS = 5
 
 # classical structural alerts for mutagenicity (after Ashby and Kazius et al.); every matched atom counts
@@ -144,7 +149,7 @@ def single_atom_direction(model, graphs: list, importance: list, base: np.ndarra
                     specs.append((g_index, atom, channel))
                     copies.append(graphs[g_index])
     if not specs:
-        return {'against_0': float('nan'), 'against_1': float('nan')}
+        return {'against_0': float('nan'), 'against_1': float('nan'), 'small_effect': float('nan')}
     outs, cursor = [], 0
     with torch.no_grad():
         for data in model._loader_from_graphs(copies, batch_size=1024):
@@ -159,8 +164,11 @@ def single_atom_direction(model, graphs: list, importance: list, base: np.ndarra
     channel = np.array([c for _, _, c in specs])
     deviation = probabilities(model, np.array([base[g] for g, _, _ in specs])) - probabilities(model, out)
     fidelity = np.where(channel == 1, deviation[:, 1], deviation[:, 0])
-    return {f'against_{c}': float(np.mean(fidelity[channel == c] < -TERM_TAU)) if (channel == c).any() else float('nan')
-            for c in range(2)}
+    result = {f'against_{c}': float(np.mean(fidelity[channel == c] < -TERM_TAU)) if (channel == c).any() else float('nan')
+              for c in range(2)}
+    # marked atoms whose removal changes the probability of their class by less than SMALL_EFFECT
+    result['small_effect'] = float(np.mean(np.abs(fidelity) < SMALL_EFFECT))
+    return result
 
 
 def evaluate(run: str, data: dict) -> dict:
@@ -192,6 +200,16 @@ def evaluate(run: str, data: dict) -> dict:
         'molecules_unmarked_correct': float(np.mean([not (a.any() or b.any()) for a, b, ok in zip(non, mut, pred == labels) if ok])),
         'molecules_two_colours': float(np.mean([a.any() and b.any() for a, b in zip(non, mut)])),
     }
+    # ~ size of the masks by predicted class
+    sizes = np.array([len(x) for x in importance])
+    n_mut = np.array([m.sum() for m in mut]); n_non = np.array([m.sum() for m in non])
+    for c, name in ((1, 'pred_mutagenic'), (0, 'pred_non_mutagenic')):
+        sel = pred == c
+        row[f'red_atoms__{name}'] = float(n_mut[sel].mean())
+        row[f'blue_atoms__{name}'] = float(n_non[sel].mean())
+        row[f'share_marked__{name}'] = float(((n_mut + n_non)[sel] / sizes[sel]).mean())
+        row[f'unmarked__{name}'] = float(np.mean((n_mut + n_non)[sel] == 0))
+    row['red_marks_on_alert'] = float(np.concatenate(alerts)[np.concatenate(mut)].mean()) if np.concatenate(mut).any() else float('nan')
     direction = channel_direction(model, graphs, base)
     row['channel_direction_non_mutagenic'], row['channel_direction_mutagenic'] = direction
     row.update({f'atoms_{k}': v for k, v in single_atom_direction(model, graphs, importance, base).items()})

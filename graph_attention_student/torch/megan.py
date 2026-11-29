@@ -243,6 +243,7 @@ class Megan(MveMixin, AbstractGraphModel):
                  # set them trains exactly as it did before. See the attribute docstrings below.
                  explanation_objective: t.Literal['pooled_bce', 'difference_margin'] = 'pooled_bce',
                  difference_margin_scale: float = 1.0,
+                 difference_margin_class_weights: t.Optional[t.List[float]] = None,
                  spread_factor: float = 0.0,
                  polar_factor: float = 0.0,
                  rdt_factor: float = 0.0,
@@ -365,6 +366,21 @@ class Megan(MveMixin, AbstractGraphModel):
         #       learned: a learned margin has a monotonically positive gradient, so the model would
         #       simply drive it to zero and switch the objective off.
         self.difference_margin_scale = difference_margin_scale
+        # :attr difference_margin_class_weights:
+        #       Classification only: one weight per class for the margin term of the
+        #       difference-margin objective. None (the default) weighs every class with 1, the
+        #       behaviour so far.
+        #
+        #       The margin asks the channel of a graph's TRUE class to lead the strongest other
+        #       channel by a constant, whatever the graph looks like. That presumes every class has
+        #       something to point at. A class that is the ABSENCE of a pattern does not - in
+        #       mutagenicity, non-mutagenic means that no alert is present - and the margin then
+        #       demands a mask of fixed size for evidence that does not exist: measured, 7 to 10
+        #       atoms marked non-mutagenic per non-mutagenic molecule, most of which do not change
+        #       the prediction when switched off. A weight of 0 for such a class removes the demand
+        #       for it; its graphs are still subject to the off-channel term, so the other classes'
+        #       channels are still pushed to zero on them.
+        self.difference_margin_class_weights = difference_margin_class_weights
         # :attr spread_factor:
         #       Weight of the spread penalty, which charges for how widely the mask's mass is
         #       distributed rather than for how much of it there is. A penalty on total mass alone
@@ -634,6 +650,7 @@ class Megan(MveMixin, AbstractGraphModel):
             # back with the defaults and quietly behave like the original.
             'explanation_objective':    explanation_objective,
             'difference_margin_scale':  difference_margin_scale,
+            'difference_margin_class_weights': difference_margin_class_weights,
             'spread_factor':            spread_factor,
             'polar_factor':             polar_factor,
             'rdt_factor':               rdt_factor,
@@ -2288,6 +2305,14 @@ class Megan(MveMixin, AbstractGraphModel):
                 n_off = competitors.max(dim=-1).values
 
                 loss_diff = F.softplus(self.difference_margin_scale - (n_on - n_off))
+                # Optional weight per true class, see difference_margin_class_weights: 0 removes
+                # the demand for a class that has nothing to point at.
+                if self.difference_margin_class_weights is not None:
+                    class_weights = torch.as_tensor(
+                        self.difference_margin_class_weights,
+                        dtype=loss_diff.dtype, device=loss_diff.device,
+                    )
+                    loss_diff = loss_diff * class_weights[on_idx]
 
                 # The off-channel exclusivity term is kept, as in the regression form. It is the
                 # only thing holding background at the floor, and every reformulation that weakened

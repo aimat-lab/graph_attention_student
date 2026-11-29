@@ -616,6 +616,8 @@ def train_model(e: Experiment,
                                   if 'FIDELITY_SUBSET_FRACTION' in e.parameters else 0.15),
         off_channel_factor=(e.OFF_CHANNEL_FACTOR
                             if 'OFF_CHANNEL_FACTOR' in e.parameters else 1.0),
+        difference_margin_class_weights=(e.DIFFERENCE_MARGIN_CLASS_WEIGHTS
+                                         if 'DIFFERENCE_MARGIN_CLASS_WEIGHTS' in e.parameters else None),
         prediction_mode=e.DATASET_TYPE,
         prediction_factor=e.PREDICTION_FACTOR,
         normalize_embedding=e.NORMALIZE_EMBEDDING,
