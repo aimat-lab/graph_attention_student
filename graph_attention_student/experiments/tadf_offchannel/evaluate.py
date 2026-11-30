@@ -23,7 +23,7 @@ Further measures
 - molecules without a donor (none of the donor patterns): share of their atoms marked, and in which colour;
 - direction of single atoms: a marked atom is switched off in its channel's pooling and its term should move
   the prediction in the channel's direction; share acting against it, and share changing it by less than
-  SMALL_EFFECT eV ('marks that change nothing on their own');
+  SMALL_EFFECT eV ('marks that change nothing on their own'); on the first FIDELITY_MOLECULES test molecules;
 - size dependence: Spearman of the mean importance of each channel with the heavy-atom count;
 - sufficiency: unmarked atoms replaced by random atoms (blend with the larger raw importance, as in the RDT
   term); mean absolute change of the prediction in eV.
@@ -49,6 +49,8 @@ DEFAULT_RUNS = ['old', 'm4', 'm4_fs', 'm2_fs', 'm1_fs']
 TERM_TAU = 0.01
 SMALL_EFFECT = 0.005
 DRAWS = 3
+# the single-atom test runs one forward pass per marked atom, so it uses the first FIDELITY_MOLECULES test molecules
+FIDELITY_MOLECULES = 800
 
 DONORS = {
     'diarylamine N': '[NX3;!$(NC=O);!$(N-[SX4])](c)(c)',
@@ -180,7 +182,7 @@ def evaluate(run: str, data: dict) -> dict:
         row[f'rule {name}: red'] = float(sum(red[g][masks[g]].sum() for g in sel) / max(total, 1))
         row[f'rule {name}: expected'] = expected
 
-    specs, deviation = single_atom(model, graphs, importance, pred)
+    specs, deviation = single_atom(model, graphs[:FIDELITY_MOLECULES], importance[:FIDELITY_MOLECULES], pred[:FIDELITY_MOLECULES])
     if len(specs):
         channel = specs[:, 2]
         fidelity = np.where(channel == 1, deviation, -deviation)
