@@ -74,6 +74,8 @@ RULES = {
 def run_folder(run: str) -> pathlib.Path:
     if pathlib.Path(run).exists():
         return pathlib.Path(run)
+    if run.startswith('full__'):
+        return RESULTS / f'vgd_torch__megan__tadf__{run}' / 'debug'
     return RESULTS / f'vgd_torch__megan__tadf__redesign__{run}' / 'debug'
 
 
