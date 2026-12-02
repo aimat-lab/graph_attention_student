@@ -1,0 +1,19 @@
+"""
+QM9 polarizability, phase 1: alpha as the target, margin 4, subset fidelity 5, off-channel 0.5.
+See vgd_torch__megan__qm9__redesign.py.
+"""
+from pycomex.functional.experiment import Experiment
+from pycomex.utils import folder_path, file_namespace
+
+TARGET_INDEX = 0
+DIFFERENCE_MARGIN_SCALE = 4.0
+__DEBUG__ = True
+__TESTING__ = False
+
+experiment = Experiment.extend(
+    'vgd_torch__megan__qm9__redesign.py',
+    base_path=folder_path(__file__),
+    namespace=file_namespace(__file__),
+    glob=globals(),
+)
+experiment.run_if_main()
