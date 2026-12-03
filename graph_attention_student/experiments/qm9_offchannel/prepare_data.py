@@ -75,11 +75,20 @@ def environment(smiles: str) -> dict:
     return dict(counts)
 
 
+def hybridisation(smiles: str) -> dict:
+    """Counts of (element, hybridisation, aromatic) per heavy atom plus the total hydrogen count."""
+    mol = Chem.MolFromSmiles(smiles)
+    counts = Counter(str((a.GetSymbol(), str(a.GetHybridization()), a.GetIsAromatic())) for a in mol.GetAtoms())
+    counts['H total'] = sum(a.GetTotalNumHs() for a in mol.GetAtoms())
+    return dict(counts)
+
+
 def make_baseline(kind: str = 'composition') -> TransformedTargetRegressor:
     regressor = make_pipeline(
-        *([DictVectorizer(sparse=False)] if kind == 'environment' else []),
+        *([DictVectorizer(sparse=False)] if kind in ('environment', 'hybridisation') else []),
         StandardScaler(),
-        MLPRegressor(hidden_layer_sizes=(64, 64) if kind == 'environment' else (32, 32), activation='relu', alpha=1e-4, learning_rate_init=1e-3,
+        MLPRegressor(hidden_layer_sizes=(64, 64) if kind in ('environment', 'hybridisation') else (32, 32), activation='relu',
+                     alpha=1.0 if kind == 'hybridisation' else 1e-4, learning_rate_init=1e-3,
                      max_iter=5000, early_stopping=True, validation_fraction=0.1, n_iter_no_change=50, random_state=SEED),
     )
     return TransformedTargetRegressor(regressor=regressor, transformer=StandardScaler())
@@ -89,7 +98,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--size', type=int, default=25000)
     parser.add_argument('--name', default='qm9_sub25k')
-    parser.add_argument('--baseline', default='composition', choices=['composition', 'environment'])
+    parser.add_argument('--baseline', default='composition', choices=['composition', 'environment', 'hybridisation'])
     parser.add_argument('--like', default=None, help='take the molecules from this existing copy')
     args = parser.parse_args()
 
@@ -144,6 +153,16 @@ def main() -> None:
         vec = DictVectorizer(sparse=False).fit([x for x, t in zip(X, is_test) if not t])
         linear = LinearRegression().fit(vec.transform([x for x, t in zip(X, is_test) if not t]), alpha[~is_test]).predict(vec.transform(X))
         description = 'counts of atom environments (element, hybridisation, aromatic, H count, small rings, neighbour elements), cross-fitted'
+        sizes = [64, 64]
+    elif args.baseline == 'hybridisation':
+        # Regularised (weight decay 1): train and test residuals are equally large (1.95 and 1.92 Bohr^3), no cross-fitting needed.
+        X = [hybridisation(r[2]['smiles']) for r in records]
+        train_idx = np.where(~is_test)[0]
+        baseline = make_baseline('hybridisation').fit([X[i] for i in train_idx], alpha[train_idx])
+        base = baseline.predict(X)
+        vec = DictVectorizer(sparse=False).fit([X[i] for i in train_idx])
+        linear = LinearRegression().fit(vec.transform([X[i] for i in train_idx]), alpha[train_idx]).predict(vec.transform(X))
+        description = 'counts of (element, hybridisation, aromatic) per heavy atom and the total H count; MLP with weight decay 1'
         sizes = [64, 64]
     else:
         X = np.array([composition(r[2]['smiles']) for r in records], dtype=float)

@@ -106,7 +106,7 @@ def main() -> None:
         model = Megan.load(str(evaluate.run_folder(run) / 'model.ckpt')); model.eval()
         for record, info in zip(records, model.forward_graphs(graphs)):
             pred = float(np.asarray(info['graph_output']).reshape(-1)[0])
-            record['models'][run] = {'pred': round(pred, 3), 'alpha_pred': round(pred + (record['baseline'] if run.startswith(('r', 'env')) else 0.0), 3),
+            record['models'][run] = {'pred': round(pred, 3), 'alpha_pred': round(pred + (record['baseline'] if run.startswith(('r', 'env', 'hyb')) else 0.0), 3),
                                      'importance': np.round(np.asarray(info['node_importance']), 3).tolist()}
         print(f'collected {run}')
     with open(PATH / 'showcase.json', 'w') as file:

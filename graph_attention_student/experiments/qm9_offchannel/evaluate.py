@@ -40,6 +40,7 @@ RDLogger.DisableLog('rdApp.*')
 PATH = pathlib.Path(__file__).parent.absolute()
 RESULTS = PATH.parent / 'results'
 DATASET = pathlib.Path('/media/ssd2/.visual_graph_datasets/datasets/qm9_sub25k')
+DATASET_HYB = pathlib.Path('/media/ssd2/.visual_graph_datasets/datasets/qm9_sub25k_hyb')   # residual to the hybridisation-level baseline
 DATASET_ENV = pathlib.Path('/media/ssd2/.visual_graph_datasets/datasets/qm9_sub25k_env')   # residual to the atom-environment baseline
 DEFAULT_RUNS = ['n_m4', 'n_m2', 'n_m1', 'r_m4', 'r_m2', 'r_m1']
 FIDELITY_MOLECULES = 500
@@ -74,8 +75,8 @@ def load_all(dataset: pathlib.Path = DATASET) -> dict:
 def main() -> None:
     runs = sys.argv[1:] or DEFAULT_RUNS
     # runs named env_* use the dataset with the atom-environment baseline (all runs of one call must belong to one dataset)
-    assert len({r.startswith('env') for r in runs}) == 1, 'do not mix env_* runs with the others'
-    all_data = load_all(DATASET_ENV if runs[0].startswith('env') else DATASET)
+    assert len({r.split('_')[0] if r.startswith(('env', 'hyb')) else '' for r in runs}) == 1, 'do not mix env_*, hyb_* and the other runs'
+    all_data = load_all(DATASET_ENV if runs[0].startswith('env') else DATASET_HYB if runs[0].startswith('hyb') else DATASET)
     patterns = {k: Chem.MolFromSmarts(v) for k, v in GROUPS.items()}
     train_rows, test_items = [], []
     for index, data in all_data['records']:
@@ -114,7 +115,7 @@ def main() -> None:
             continue
         model = Megan.load(str(folder / 'model.ckpt'))
         model.eval()
-        residual_arm = run.startswith(('r', 'env'))
+        residual_arm = run.startswith(('r', 'env', 'hyb'))
         own = residual if residual_arm else alpha
         infos = model.forward_graphs(graphs)
         pred = np.array([float(np.asarray(i['graph_output']).reshape(-1)[0]) for i in infos])
