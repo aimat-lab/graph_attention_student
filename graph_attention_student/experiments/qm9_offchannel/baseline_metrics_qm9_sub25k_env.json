@@ -1,0 +1,34 @@
+{
+ "config": {
+  "input": "counts of atom environments (element, hybridisation, aromatic, H count, small rings, neighbour elements), cross-fitted",
+  "hidden_layer_sizes": [
+   64,
+   64
+  ],
+  "fit_on": "all drawn molecules except the test set"
+ },
+ "train": {
+  "mlp": {
+   "r2": 0.9666135836543756,
+   "mae": 1.0123276927234772
+  },
+  "linear": {
+   "r2": 0.9694655287993039,
+   "mae": 0.9451704546519578
+  },
+  "alpha_std": 8.250594193691565,
+  "residual_std_mlp": 1.5074204387147876
+ },
+ "test": {
+  "mlp": {
+   "r2": 0.9732107646048361,
+   "mae": 0.8835113544859456
+  },
+  "linear": {
+   "r2": 0.971669187648109,
+   "mae": 0.9575354415071606
+  },
+  "alpha_std": 8.093083593109366,
+  "residual_std_mlp": 1.318421969376923
+ }
+}

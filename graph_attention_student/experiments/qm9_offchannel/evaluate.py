@@ -40,6 +40,7 @@ RDLogger.DisableLog('rdApp.*')
 PATH = pathlib.Path(__file__).parent.absolute()
 RESULTS = PATH.parent / 'results'
 DATASET = pathlib.Path('/media/ssd2/.visual_graph_datasets/datasets/qm9_sub25k')
+DATASET_ENV = pathlib.Path('/media/ssd2/.visual_graph_datasets/datasets/qm9_sub25k_env')   # residual to the atom-environment baseline
 DEFAULT_RUNS = ['n_m4', 'n_m2', 'n_m1', 'r_m4', 'r_m2', 'r_m1']
 FIDELITY_MOLECULES = 500
 TERM_TAU = 0.2
@@ -59,10 +60,10 @@ def run_folder(run: str) -> pathlib.Path:
     return RESULTS / f'vgd_torch__megan__qm9__redesign__{run}' / 'debug'
 
 
-def load_all() -> dict:
+def load_all(dataset: pathlib.Path = DATASET) -> dict:
     test = set(json.load(open(PATH / 'test_indices.json')))
     records = []
-    for chunk in sorted(p for p in DATASET.iterdir() if p.is_dir() and 'chunk' in p.name):
+    for chunk in sorted(p for p in dataset.iterdir() if p.is_dir() and 'chunk' in p.name):
         for f in sorted(chunk.iterdir()):
             if f.suffix == '.json':
                 data = json.load(open(f))
@@ -72,7 +73,9 @@ def load_all() -> dict:
 
 def main() -> None:
     runs = sys.argv[1:] or DEFAULT_RUNS
-    all_data = load_all()
+    # runs named env_* use the dataset with the atom-environment baseline (all runs of one call must belong to one dataset)
+    assert len({r.startswith('env') for r in runs}) == 1, 'do not mix env_* runs with the others'
+    all_data = load_all(DATASET_ENV if runs[0].startswith('env') else DATASET)
     patterns = {k: Chem.MolFromSmarts(v) for k, v in GROUPS.items()}
     train_rows, test_items = [], []
     for index, data in all_data['records']:
@@ -111,7 +114,7 @@ def main() -> None:
             continue
         model = Megan.load(str(folder / 'model.ckpt'))
         model.eval()
-        residual_arm = run.startswith('r')
+        residual_arm = run.startswith(('r', 'env'))
         own = residual if residual_arm else alpha
         infos = model.forward_graphs(graphs)
         pred = np.array([float(np.asarray(i['graph_output']).reshape(-1)[0]) for i in infos])

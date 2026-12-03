@@ -18,6 +18,12 @@ validation molecules need no separate treatment). Writes baseline.joblib and bas
 subsample / full set next to this script.
 
 Alpha is label 4 of the 18 labels of the source elements (checked against the table of the molecules).
+
+--baseline environment replaces the element counts by the counts of atom environments (element, hybridisation,
+aromaticity, number of hydrogens, membership of three- and four-membered rings, sorted neighbour elements of
+every heavy atom, plus the total hydrogen count); they are vectorised on the training molecules and standardised,
+and the same kind of MLP is fitted on them. --like NAME takes the molecules from an existing copy (same
+molecules and test set as that copy), so that arms on different baselines are comparable.
 """
 import argparse
 import json
@@ -26,10 +32,13 @@ import pathlib
 import random
 import shutil
 
+from collections import Counter
+
 import joblib
 import numpy as np
 from rdkit import Chem, RDLogger
 from sklearn.compose import TransformedTargetRegressor
+from sklearn.feature_extraction import DictVectorizer
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.neural_network import MLPRegressor
@@ -55,10 +64,22 @@ def composition(smiles: str) -> list:
     return [counts[e] for e in ELEMENTS]
 
 
-def make_baseline() -> TransformedTargetRegressor:
+def environment(smiles: str) -> dict:
+    """Counts of atom environments of a molecule (see the module docstring)."""
+    mol = Chem.MolFromSmiles(smiles)
+    counts = Counter()
+    for a in mol.GetAtoms():
+        counts[str((a.GetSymbol(), str(a.GetHybridization()), a.GetIsAromatic(), a.GetTotalNumHs(), a.IsInRingSize(3),
+                    a.IsInRingSize(4), tuple(sorted(n.GetSymbol() for n in a.GetNeighbors()))))] += 1
+    counts['H total'] = sum(a.GetTotalNumHs() for a in mol.GetAtoms())
+    return dict(counts)
+
+
+def make_baseline(kind: str = 'composition') -> TransformedTargetRegressor:
     regressor = make_pipeline(
+        *([DictVectorizer(sparse=False)] if kind == 'environment' else []),
         StandardScaler(),
-        MLPRegressor(hidden_layer_sizes=(32, 32), activation='relu', alpha=1e-4, learning_rate_init=1e-3,
+        MLPRegressor(hidden_layer_sizes=(64, 64) if kind == 'environment' else (32, 32), activation='relu', alpha=1e-4, learning_rate_init=1e-3,
                      max_iter=5000, early_stopping=True, validation_fraction=0.1, n_iter_no_change=50, random_state=SEED),
     )
     return TransformedTargetRegressor(regressor=regressor, transformer=StandardScaler())
@@ -68,6 +89,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--size', type=int, default=25000)
     parser.add_argument('--name', default='qm9_sub25k')
+    parser.add_argument('--baseline', default='composition', choices=['composition', 'environment'])
+    parser.add_argument('--like', default=None, help='take the molecules from this existing copy')
     args = parser.parse_args()
 
     elements = []
@@ -79,7 +102,13 @@ def main() -> None:
 
     test_path = PATH / 'test_indices.json'
     rng = random.Random(SEED)
-    if test_path.exists():
+    if args.like:
+        like = TARGET_ROOT / args.like
+        stems = {f.stem: c.name for c in like.iterdir() if c.is_dir() and 'chunk' in c.name for f in c.iterdir() if f.suffix == '.json'}
+        chosen = sorted((chunk, stem) for stem, chunk in stems.items())
+        test = set(json.load(open(test_path)))
+        assert all(str(t).zfill(7) in stems for t in test), 'the test molecules must be part of the copy'
+    elif test_path.exists():
         test = set(json.load(open(test_path)))
         pool = [e for e in elements if int(e[1]) not in test]
         rest = rng.sample(pool, args.size - len(test)) if args.size else pool
@@ -90,7 +119,7 @@ def main() -> None:
         with open(test_path, 'w') as file:
             json.dump(sorted(test), file)
         print(f'drew a new test set of {len(test)} molecules')
-    assert len(test) == TEST and all(any(int(e[1]) == t for e in chosen[:0]) or True for t in test)
+    assert len(test) == TEST
     print(f'{len(chosen)} molecules, of them {sum(int(e[1]) in test for e in chosen)} test')
 
     # ~ read, fit the baseline
@@ -99,12 +128,31 @@ def main() -> None:
         data = json.load(open(SOURCE / chunk / (stem + '.json')))
         records.append((chunk, stem, data))
     alpha = np.array([r[2]['graph']['graph_labels'][ALPHA] for r in records])
-    X = np.array([composition(r[2]['smiles']) for r in records], dtype=float)
     is_test = np.array([int(r[1]) in test for r in records])
-    baseline = make_baseline().fit(X[~is_test], alpha[~is_test])
-    base = baseline.predict(X)
-    linear = LinearRegression().fit(X[~is_test], alpha[~is_test]).predict(X)
-    metrics = {'config': {'input': 'counts of C, H, N, O, F (hydrogens explicit)', 'hidden_layer_sizes': [32, 32],
+    if args.baseline == 'environment':
+        X = [environment(r[2]['smiles']) for r in records]
+        train_idx = np.where(~is_test)[0]
+        baseline = make_baseline('environment').fit([X[i] for i in train_idx], alpha[train_idx])
+        base = baseline.predict(X)
+        # Cross-fitting: the MLP has enough capacity to fit its own training molecules (residual std 0.77 on them,
+        # 1.3 on the test molecules), so the baseline of a non-test molecule is predicted by a model fitted on the
+        # other folds; the test molecules keep the prediction of the model fitted on all non-test molecules.
+        for fold in np.array_split(np.random.default_rng(SEED).permutation(train_idx), 5):
+            rest = np.setdiff1d(train_idx, fold)
+            fold_model = make_baseline('environment').fit([X[i] for i in rest], alpha[rest])
+            base[fold] = fold_model.predict([X[i] for i in fold])
+        vec = DictVectorizer(sparse=False).fit([x for x, t in zip(X, is_test) if not t])
+        linear = LinearRegression().fit(vec.transform([x for x, t in zip(X, is_test) if not t]), alpha[~is_test]).predict(vec.transform(X))
+        description = 'counts of atom environments (element, hybridisation, aromatic, H count, small rings, neighbour elements), cross-fitted'
+        sizes = [64, 64]
+    else:
+        X = np.array([composition(r[2]['smiles']) for r in records], dtype=float)
+        baseline = make_baseline().fit(X[~is_test], alpha[~is_test])
+        base = baseline.predict(X)
+        linear = LinearRegression().fit(X[~is_test], alpha[~is_test]).predict(X)
+        description = 'counts of C, H, N, O, F (hydrogens explicit)'
+        sizes = [32, 32]
+    metrics = {'config': {'input': description, 'hidden_layer_sizes': sizes,
                           'fit_on': 'all drawn molecules except the test set'}}
     for name, sel in (('train', ~is_test), ('test', is_test)):
         metrics[name] = {'mlp': {'r2': float(r2_score(alpha[sel], base[sel])), 'mae': float(mean_absolute_error(alpha[sel], base[sel]))},
