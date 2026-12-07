@@ -361,6 +361,10 @@ def train_model(e: Experiment,
         )
         e.commit_json('baseline_fit.json', baseline.fit_report)
         baseline.save(os.path.join(e.path, 'baseline.zip'))
+        # The graphs that the callbacks predict after every epoch carry their baseline value, so that it is not
+        # computed again each time.
+        graphs_val = baseline.attach(graphs_val)
+        graphs_test = baseline.attach(graphs_test)
 
     train_loader = DataLoader(
         data_list_from_graphs(graphs_train, baseline=baseline), 

@@ -356,6 +356,22 @@ class GlobalBaseline:
             return np.zeros((0, 1))
         return self.model.predict(self.property_matrix(graphs)).reshape(-1, 1)
 
+    def attach(self, graphs: t.Sequence[tv.GraphDict]) -> t.List[tv.GraphDict]:
+        """
+        Returns shallow copies of ``graphs`` that carry their baseline value as ``graph['graph_baseline']``.
+
+        The model uses such a value instead of computing it again. This saves the repeated cost of computing the
+        properties for graphs that are predicted many times, for example the validation graphs that the training
+        callbacks evaluate after every epoch. Graphs that already have a value are returned as they are.
+        """
+        graphs = list(graphs)
+        missing = [i for i, graph in enumerate(graphs) if 'graph_baseline' not in graph]
+        if missing:
+            values = self.predict([graphs[i] for i in missing])
+            for i, value in zip(missing, values):
+                graphs[i] = {**graphs[i], 'graph_baseline': value}
+        return graphs
+
     # == saving and loading ==
 
     def to_spec(self) -> dict:

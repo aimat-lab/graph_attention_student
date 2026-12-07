@@ -455,3 +455,40 @@ class TestExperimentHelpers:
             pytest.skip('the QM9 test dataset is not available')
         processing = load_dataset_processing(path)
         assert 'heavy_atoms' in processing.list_global_properties()
+
+
+class TestAttach:
+
+    def test_attached_graphs_carry_the_prediction_and_leave_the_originals_alone(self):
+        processing, graphs = molecule_graphs(noise=0.3)
+        baseline = GlobalBaseline(['heavy_atoms', 'count_O'], Ridge(alpha=0.1), processing)
+        baseline.fit(graphs)
+        attached = baseline.attach(graphs)
+        assert len(attached) == len(graphs)
+        assert all('graph_baseline' not in g for g in graphs)
+        assert np.allclose(np.stack([g['graph_baseline'] for g in attached]), baseline.predict(graphs))
+        assert attached[0]['node_attributes'] is graphs[0]['node_attributes']      # shallow copies
+
+    def test_graphs_that_have_a_value_are_kept_and_the_baseline_is_not_asked_again(self):
+        processing, graphs = molecule_graphs(count=20)
+        baseline = GlobalBaseline(['heavy_atoms'], Ridge(), processing)
+        baseline.fit(graphs)
+        graphs[2] = {**graphs[2], 'graph_baseline': np.array([42.0])}
+        calls = []
+        original = baseline.predict
+        baseline.predict = lambda gs: calls.append(len(gs)) or original(gs)
+        attached = baseline.attach(graphs)
+        assert calls == [19] and attached[2]['graph_baseline'][0] == 42.0
+        calls.clear()
+        baseline.attach(attached)
+        assert calls == []
+
+    def test_a_model_uses_the_attached_value_instead_of_computing_it(self):
+        from graph_attention_student.torch.data import data_list_from_graphs
+        processing, graphs = molecule_graphs(count=10)
+        baseline = GlobalBaseline(['heavy_atoms'], Ridge(), processing)
+        baseline.fit(graphs)
+        attached = baseline.attach(graphs)
+        baseline.predict = lambda gs: (_ for _ in ()).throw(AssertionError('the baseline was computed again'))
+        data_list = data_list_from_graphs(attached, baseline=baseline)
+        assert len(data_list) == 10 and hasattr(data_list[0], 'baseline')
