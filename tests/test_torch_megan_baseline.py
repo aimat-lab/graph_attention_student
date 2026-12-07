@@ -259,3 +259,72 @@ class TestCheckpoint:
                     target.writestr(item.filename.replace('model/', 'stripped/'), source.read(item.filename))
         with pytest.raises(Exception, match='baseline'):
             Megan.load(plain)
+
+
+class TestDiagnosticReport:
+    """
+    The report shows total and residual metrics side by side and judges the prediction on the residual.
+    """
+
+    def test_report_has_a_baseline_block_and_both_views(self):
+        from graph_attention_student.torch import evaluation as ev
+        graphs = size_dependent_graphs(num=40)
+        baseline = fitted_baseline(graphs)
+        model = build_model(baseline).eval()
+        report = ev.compute_diagnostics(model, graphs)
+
+        block = report['baseline']
+        assert block['properties'] == ['num_nodes', 'num_edges'] and block['regressor'] == 'Ridge'
+        assert block['processing'] == 'GenericProcessing'
+        assert block['on_eval_graphs']['r2'] > 0.9
+        assert block['on_eval_graphs']['residual_share_of_variance'] == pytest.approx(1 - block['on_eval_graphs']['r2'])
+        assert block['fit_report']['train']['n'] == 40
+
+        prediction = report['axes']['prediction']
+        assert prediction['judged_on'] == 'residual'
+        assert {'r2', 'mae', 'rmse'} <= set(prediction['residual'])
+        import json
+        json.dumps(report, allow_nan=False)
+
+    def test_a_high_total_r2_does_not_hide_an_untrained_residual(self):
+        from graph_attention_student.torch import evaluation as ev
+        graphs = size_dependent_graphs(num=60, noise=0.05)
+        baseline = fitted_baseline(graphs)
+        model = build_model(baseline).eval()       # the network itself is untrained
+        report = ev.compute_diagnostics(model, graphs)
+        prediction = report['axes']['prediction']
+        assert report['baseline']['on_eval_graphs']['r2'] > 0.9    # the baseline alone explains the property
+        assert prediction['residual']['r2'] < ev.PRED_R2_WARN      # the network has learned nothing of the rest
+        assert prediction['verdict'] == ev.WARN
+
+    def test_a_model_without_baseline_reports_as_before(self):
+        from graph_attention_student.torch import evaluation as ev
+        graphs = size_dependent_graphs(num=20)
+        report = ev.compute_diagnostics(build_model().eval(), graphs)
+        assert 'baseline' not in report
+        assert 'residual' not in report['axes']['prediction'] and 'judged_on' not in report['axes']['prediction']
+
+    def test_fidelity_magnitude_is_relative_to_the_residual_scale(self):
+        from graph_attention_student.torch import evaluation as ev
+        graphs = size_dependent_graphs(num=40)
+        baseline = fitted_baseline(graphs)
+        model = build_model(baseline).eval()
+        report = ev.compute_diagnostics(model, graphs)
+        residual = np.array([g['graph_labels'] for g in graphs]) - baseline.predict(graphs)
+        assert report['axes']['fidelity_magnitude']['target_scale'] == pytest.approx(float(residual.std()), rel=1e-4)
+
+    def test_fit_warnings_reach_the_report_and_the_files_are_written(self, tmp_path):
+        import json
+        from graph_attention_student.torch import evaluation as ev
+        from graph_attention_student.torch.baseline import BaselineWarning
+        graphs = size_dependent_graphs(num=60, noise=0.5)
+        baseline = GlobalBaseline(['num_nodes'], Ridge(), GenericProcessing(), std_ratio_warn=0.01)
+        with pytest.warns(BaselineWarning):
+            baseline.fit(graphs[:40], graphs[40:])
+        model = build_model(baseline).eval()
+
+        report = ev.generate_diagnostic_report(model, graphs[40:], str(tmp_path))
+        assert report['baseline']['warnings']
+        with open(tmp_path / 'report.json') as file:
+            assert json.load(file)['baseline']['warnings']
+        assert (tmp_path / 'scorecard.png').exists()
