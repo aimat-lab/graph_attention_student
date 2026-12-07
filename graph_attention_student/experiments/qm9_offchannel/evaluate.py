@@ -58,6 +58,9 @@ GROUPS = {
 def run_folder(run: str) -> pathlib.Path:
     if pathlib.Path(run).exists():
         return pathlib.Path(run)
+    # arms trained with the built-in global baseline (vgd_torch__megan__qm9__baseline__*.py)
+    if run.startswith('baseline__'):
+        return RESULTS / f'vgd_torch__megan__qm9__{run}' / 'debug'
     return RESULTS / f'vgd_torch__megan__qm9__redesign__{run}' / 'debug'
 
 
@@ -74,18 +77,32 @@ def load_all(dataset: pathlib.Path = DATASET) -> dict:
 
 def main() -> None:
     runs = sys.argv[1:] or DEFAULT_RUNS
+    # runs named baseline__* were trained on the polarizability itself with the built-in global baseline (BASELINE
+    # parameter): the baseline and the residual are those of the model, not labels of the dataset copy.
+    base_mode = runs[0].startswith('baseline__')
+    assert all(r.startswith('baseline__') == base_mode for r in runs), 'do not mix baseline__* runs with the others'
     # runs named env_* use the dataset with the atom-environment baseline (all runs of one call must belong to one dataset)
     assert len({r.split('_')[0] if r.startswith(('env', 'hyb')) else '' for r in runs}) == 1, 'do not mix env_*, hyb_* and the other runs'
     all_data = load_all(DATASET_ENV if runs[0].startswith('env') else DATASET_HYB if runs[0].startswith('hyb') else DATASET)
+    base_all = {}
+    if base_mode:
+        # The group effects below are measured on the residual to the baseline of the first run. The other runs
+        # fit the same baseline (same training molecules and seed), which is checked on the test molecules.
+        model0 = Megan.load(str(run_folder(runs[0]) / 'model.ckpt'))
+        everything = [{**{k: np.asarray(v) for k, v in d['graph'].items()}, 'graph_repr': d['smiles']} for _, d in all_data['records']]
+        base_all = dict(zip([i for i, _ in all_data['records']], model0.baseline.predict(everything)[:, 0]))
     patterns = {k: Chem.MolFromSmarts(v) for k, v in GROUPS.items()}
     train_rows, test_items = [], []
     for index, data in all_data['records']:
         mol = Chem.MolFromSmiles(data['smiles'])
         alpha, residual, baseline = data['graph']['graph_labels']
+        if base_mode:
+            baseline = float(base_all[index]); residual = alpha - baseline
         has = {k: mol.HasSubstructMatch(p) for k, p in patterns.items()}
         if index in all_data['test']:
             g = data['graph']
             graph = {k: np.asarray(g[k]) for k in ('node_indices', 'node_attributes', 'edge_indices', 'edge_attributes')}
+            graph['graph_repr'] = data['smiles']
             assert mol.GetNumAtoms() == len(g['node_indices']), index
             atoms = {k: np.zeros(mol.GetNumAtoms(), dtype=bool) for k in GROUPS}
             for k, p in patterns.items():
@@ -115,16 +132,25 @@ def main() -> None:
             continue
         model = Megan.load(str(folder / 'model.ckpt'))
         model.eval()
-        residual_arm = run.startswith(('r', 'env', 'hyb'))
-        own = residual if residual_arm else alpha
+        residual_arm = base_mode or run.startswith(('r', 'env', 'hyb'))
+        # With a built-in baseline graph_output is the total and graph_residual the learned part, the explanations
+        # and everything below refer to the latter.
+        out_key = 'graph_residual' if base_mode else 'graph_output'
         infos = model.forward_graphs(graphs)
-        pred = np.array([float(np.asarray(i['graph_output']).reshape(-1)[0]) for i in infos])
+        pred = np.array([float(np.asarray(i[out_key]).reshape(-1)[0]) for i in infos])
+        if base_mode:
+            arm_baseline = np.array([float(np.asarray(i['graph_baseline']).reshape(-1)[0]) for i in infos])
+            assert np.abs(arm_baseline - baseline).max() < 0.05, 'the runs were not fitted with the same baseline'
+            own = alpha - arm_baseline
+        else:
+            own = residual if residual_arm else alpha
         imp = [np.asarray(i['node_importance']) for i in infos]
         blue = [(x[:, 0] >= 0.5) & (x[:, 0] > x[:, 1]) for x in imp]
         red = [(x[:, 1] >= 0.5) & (x[:, 1] >= x[:, 0]) for x in imp]
         n_blue = np.array([b.sum() for b in blue]); n_red = np.array([r.sum() for r in red])
         side_below = pred < float(model.regression_reference)
-        alpha_pred = pred + baseline if residual_arm else pred
+        alpha_pred = (np.array([float(np.asarray(i['graph_output']).reshape(-1)[0]) for i in infos]) if base_mode
+                      else pred + baseline if residual_arm else pred)
         row = {
             'run': run, 'target': 'residual' if residual_arm else 'alpha',
             'settings': f'margin {model.difference_margin_scale:g}, subset fidelity {model.fidelity_subset_factor:g}, off-channel {model.off_channel_factor:g}',
@@ -192,7 +218,7 @@ def main() -> None:
                 m = x.max(axis=1).astype(np.float32)[:, None]
                 feats = np.asarray(g['node_attributes'], dtype=np.float32)
                 blended.append({**g, 'node_attributes': m * feats + (1 - m) * pool[rng.integers(0, len(pool), size=len(feats))]})
-            out = np.array([float(np.asarray(i['graph_output']).reshape(-1)[0]) for i in model.forward_graphs(blended)])
+            out = np.array([float(np.asarray(i[out_key]).reshape(-1)[0]) for i in model.forward_graphs(blended)])
             shifts.append(np.abs(out - pred))
         row['sufficiency_shift'] = float(np.mean(shifts))
 
@@ -205,7 +231,7 @@ def main() -> None:
 
     pd.set_option('display.width', 260); pd.set_option('display.max_rows', 300)
     print(pd.DataFrame(rows).set_index('run').T.to_string(float_format=lambda v: f'{v:.3f}'))
-    with open(PATH / 'evaluation.json', 'w') as file:
+    with open(PATH / ('evaluation_baseline.json' if base_mode else 'evaluation.json'), 'w') as file:
         json.dump(rows, file, indent=1)
 
 
