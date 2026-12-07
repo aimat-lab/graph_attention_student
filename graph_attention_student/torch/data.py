@@ -20,9 +20,14 @@ from torch_geometric.data import Dataset as PyGDataset
 from torch_geometric.loader import DataLoader as PyGDataLoader
 from visual_graph_datasets.processing.molecules import MoleculeProcessing
 
+if t.TYPE_CHECKING:
+    from graph_attention_student.torch.baseline import GlobalBaseline
+
 
 def data_from_graph(graph: tv.GraphDict,
                     dtype=torch.float32,
+                    baseline: t.Optional['GlobalBaseline'] = None,
+                    baseline_value: t.Optional[np.ndarray] = None,
                     ) -> Data:
     """
     Converts a graph dict representation into a ``torch_geometric.data.Data`` instance.
@@ -33,6 +38,12 @@ def data_from_graph(graph: tv.GraphDict,
     :param graph: The graph representation to convert into the Data object
     :param dtype: the torch dtype of the data type to use for the tensor representation of 
         the arrays. Default is float32
+    :param baseline: Optionally a fitted ``GlobalBaseline``. Its prediction for the graph is attached as
+        ``Data.baseline`` with shape (1, O), so that batching yields (B, O). ``Data.y`` always keeps the true
+        labels; a model with a baseline subtracts ``Data.baseline`` itself.
+    :param baseline_value: The baseline prediction for this graph if it is already known, which skips the
+        computation. If neither this nor ``baseline`` is given, a ``graph['graph_baseline']`` that is part of
+        the graph dict is used.
 
     :returns: The Data instance that represents the full graph.
     """
@@ -87,10 +98,21 @@ def data_from_graph(graph: tv.GraphDict,
     if 'graph_attributes' in graph:
         data.graph_attr = torch.tensor(graph['graph_attributes'], dtype=dtype).reshape(1, -1)
 
+    # The part of the target that is predicted from global properties of the graph (see
+    # graph_attention_student.torch.baseline). The order of precedence is: a value that the caller already
+    # computed, then one that is stored in the graph dict, then the baseline itself.
+    if baseline_value is None:
+        baseline_value = graph.get('graph_baseline', None)
+    if baseline_value is None and baseline is not None:
+        baseline_value = baseline.predict([graph])[0]
+    if baseline_value is not None:
+        data.baseline = torch.tensor(np.asarray(baseline_value), dtype=dtype).reshape(1, -1)
+
     return data
 
 
 def data_list_from_graphs(graphs: t.List[tv.GraphDict],
+                          baseline: t.Optional['GlobalBaseline'] = None,
                           ) -> t.List[Data]:
     """
     Given a list ``graphs`` of GraphDict graph representations, this function will process those into 
@@ -98,12 +120,21 @@ def data_list_from_graphs(graphs: t.List[tv.GraphDict],
     neural network.
     
     :param graphs: A list of graph dict elements
+    :param baseline: Optionally a fitted ``GlobalBaseline``. It is evaluated once for all graphs that do not
+        carry a ``graph_baseline`` yet, and each ``Data`` gets its value as ``Data.baseline``.
     
     :returns: A list of Data elements with the same order as the given list of graph dicts
     """
+    baseline_values: t.Dict[int, np.ndarray] = {}
+    if baseline is not None:
+        missing = [i for i, graph in enumerate(graphs) if 'graph_baseline' not in graph]
+        if missing:
+            values = baseline.predict([graphs[i] for i in missing])
+            baseline_values = {i: value for i, value in zip(missing, values)}
+
     data_list = []
-    for graph in graphs:
-        data = data_from_graph(graph)
+    for index, graph in enumerate(graphs):
+        data = data_from_graph(graph, baseline_value=baseline_values.get(index))
         data_list.append(data)
         
     return data_list
@@ -124,8 +155,10 @@ class SmilesDataset(IterableDataset):
                  processing=MoleculeProcessing(),
                  reservoir_sampling: bool = True,
                  reservoir_size: int = 1000,
+                 baseline: t.Optional['GlobalBaseline'] = None,
                  ):
 
+        self.baseline = baseline
         self.dataset = dataset
         self.smiles_column = smiles_column
         self.target_columns = target_columns
@@ -228,7 +261,7 @@ class SmilesDataset(IterableDataset):
 
                 # Finally, this function will convert the graph dict into a PyG data object and
                 # return it.
-                data = data_from_graph(graph)
+                data = data_from_graph(graph, baseline=self.baseline)
                 yield data
             except Exception:
                 # Skip invalid SMILES strings silently during iteration
@@ -526,14 +559,16 @@ class _GraphSequenceDataset(PyGDataset):
     indices in the graph store are valid - invalid entries will raise errors.
     """
 
-    def __init__(self, graph_store: Sequence):
+    def __init__(self, graph_store: Sequence, baseline: t.Optional['GlobalBaseline'] = None):
         """
         Initialize the dataset wrapper.
 
         :param graph_store: A Sequence that returns GraphDict for all valid indices
+        :param baseline: Optionally a fitted ``GlobalBaseline`` whose prediction is attached to each ``Data``
         """
         super().__init__()
         self.graph_store = graph_store
+        self.baseline = baseline
 
     def len(self) -> int:
         """Get the number of items in the dataset."""
@@ -548,7 +583,7 @@ class _GraphSequenceDataset(PyGDataset):
         :raises: IndexError if index doesn't exist, or other errors if graph is invalid
         """
         graph = self.graph_store[idx]
-        return data_from_graph(graph)
+        return data_from_graph(graph, baseline=self.baseline)
 
 
 class GraphDataLoader(PyGDataLoader):
@@ -579,6 +614,7 @@ class GraphDataLoader(PyGDataLoader):
         batch_size: int = 32,
         shuffle: bool = False,
         num_workers: int = 0,
+        baseline: t.Optional['GlobalBaseline'] = None,
         **kwargs
     ):
         """
@@ -588,9 +624,11 @@ class GraphDataLoader(PyGDataLoader):
         :param batch_size: Number of graphs per batch
         :param shuffle: Whether to shuffle the data
         :param num_workers: Number of worker processes for data loading
+        :param baseline: Optionally a fitted ``GlobalBaseline`` whose prediction is attached to each ``Data``
+            as ``Data.baseline``
         :param kwargs: Additional arguments passed to PyG DataLoader
         """
-        dataset = _GraphSequenceDataset(graph_store)
+        dataset = _GraphSequenceDataset(graph_store, baseline=baseline)
         super().__init__(
             dataset,
             batch_size=batch_size,

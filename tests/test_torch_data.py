@@ -1081,3 +1081,78 @@ class TestGraphDataLoader:
         batches = list(loader)
         assert len(batches) > 0
 
+
+
+class TestBaselineInData:
+    """
+    ``baseline=`` attaches the baseline prediction to each ``Data`` and leaves ``Data.y`` alone.
+    """
+
+    @staticmethod
+    def fitted_baseline(count=40):
+        from sklearn.linear_model import Ridge
+        from graph_attention_student.torch.baseline import GlobalBaseline
+        from .test_torch_baseline import molecule_graphs
+        processing, graphs = molecule_graphs(count=count, noise=0.2)
+        baseline = GlobalBaseline(['heavy_atoms', 'count_O'], Ridge(alpha=0.1), processing)
+        baseline.fit(graphs)
+        return baseline, graphs
+
+    def test_data_from_graph_attaches_the_baseline_and_keeps_y(self):
+        baseline, graphs = self.fitted_baseline()
+        data = data_from_graph(graphs[0], baseline=baseline)
+        assert data.baseline.shape == (1, 1)
+        assert data.baseline.item() == pytest.approx(baseline.predict(graphs[:1])[0, 0], abs=1e-5)
+        assert data.y.item() == pytest.approx(graphs[0]['graph_labels'][0])
+
+    def test_no_baseline_means_no_attribute(self):
+        _, graphs = self.fitted_baseline()
+        assert not hasattr(data_from_graph(graphs[0]), 'baseline')
+
+    def test_precedence_of_the_sources(self):
+        baseline, graphs = self.fitted_baseline()
+        graph = dict(graphs[0], graph_baseline=np.array([7.0]))
+        assert data_from_graph(graph, baseline=baseline).baseline.item() == 7.0
+        assert data_from_graph(graph, baseline=baseline, baseline_value=np.array([9.0])).baseline.item() == 9.0
+        assert data_from_graph(graph).baseline.item() == 7.0
+
+    def test_data_list_computes_the_baseline_once_for_all_missing_graphs(self):
+        baseline, graphs = self.fitted_baseline()
+
+        calls = []
+        original = baseline.predict
+        baseline.predict = lambda gs: calls.append(len(gs)) or original(gs)
+
+        graphs = [dict(g) for g in graphs]
+        graphs[3]['graph_baseline'] = np.array([5.0])
+        data_list = data_list_from_graphs(graphs, baseline=baseline)
+
+        assert calls == [len(graphs) - 1]
+        assert data_list[3].baseline.item() == 5.0
+        expected = original([graphs[0]])[0, 0]
+        assert data_list[0].baseline.item() == pytest.approx(expected, abs=1e-5)
+
+    def test_batches_stack_the_baseline_to_batch_by_output(self):
+        baseline, graphs = self.fitted_baseline()
+        batch = next(iter(DataLoader(data_list_from_graphs(graphs, baseline=baseline), batch_size=8)))
+        assert batch.baseline.shape == (8, 1) and batch.y.shape == (8,)
+
+    def test_graph_data_loader_passes_the_baseline_on(self):
+        baseline, graphs = self.fitted_baseline()
+        batch = next(iter(GraphDataLoader(graphs, batch_size=5, baseline=baseline)))
+        assert batch.baseline.shape == (5, 1)
+
+    def test_graph_data_loader_with_worker_processes_pickles_the_baseline(self):
+        baseline, graphs = self.fitted_baseline()
+        loader = GraphDataLoader(graphs, batch_size=10, baseline=baseline, num_workers=1,
+                                 multiprocessing_context='spawn')
+        batch = next(iter(loader))
+        assert batch.baseline.shape == (10, 1)
+        assert batch.baseline.flatten().tolist() == pytest.approx(baseline.predict(graphs[:10]).flatten().tolist(), abs=1e-4)
+
+    def test_smiles_dataset_attaches_the_baseline(self):
+        baseline, _ = self.fitted_baseline()
+        rows = [{'smiles': s, 'value': 1.0} for s in ('CCO', 'CCCC', 'c1ccccc1O')]
+        dataset = SmilesDataset(rows, reservoir_sampling=False, baseline=baseline)
+        data_list = list(dataset)
+        assert len(data_list) == 3 and all(d.baseline.shape == (1, 1) for d in data_list)

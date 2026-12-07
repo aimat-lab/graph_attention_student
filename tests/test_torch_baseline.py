@@ -403,3 +403,27 @@ class TestFromSpec:
         with pytest.raises(BaselineError, match='cannot import'):
             import_object('sklearn.linear_model.NotThere')
         assert import_object('sklearn.linear_model:Ridge') is Ridge
+
+
+class TestPickling:
+    """
+    A dataloader with worker processes pickles its dataset, and with it the baseline.
+    """
+
+    def test_fitted_baseline_survives_pickle_and_deepcopy(self):
+        import copy
+        import pickle
+        processing, graphs = molecule_graphs(noise=0.3)
+        baseline = GlobalBaseline(['heavy_atoms', 'count_O'], Ridge(alpha=0.1), processing)
+        baseline.fit(graphs[:60], graphs[60:])
+        for restored in (pickle.loads(pickle.dumps(baseline)), copy.deepcopy(baseline)):
+            assert restored.properties == baseline.properties and restored.fit_report == baseline.fit_report
+            assert np.array_equal(restored.predict(graphs), baseline.predict(graphs))
+
+    def test_unfitted_baseline_survives_pickle(self):
+        import pickle
+        processing, graphs = molecule_graphs(count=20)
+        restored = pickle.loads(pickle.dumps(GlobalBaseline(['heavy_atoms'], Ridge(alpha=2.0), processing, scale=False)))
+        assert not restored.is_fitted and restored.scale is False and restored.regressor.alpha == 2.0
+        restored.fit(graphs)
+        assert restored.predict(graphs).shape == (20, 1)

@@ -493,6 +493,32 @@ class GlobalBaseline:
             std_ratio_warn=spec.get('std_ratio_warn', 1.3),
         )
 
+    def __getstate__(self) -> dict:
+        # The Processing instance holds click commands, which cannot be pickled, and a dataloader with worker
+        # processes pickles its dataset. A pickled baseline therefore carries its archive (the same bytes that
+        # are saved to disk) and recreates the Processing from its class path, without arguments.
+        if self.is_fitted:
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, mode='w') as archive:
+                self.write_to(archive)
+            return {'archive': buffer.getvalue()}
+        return {'unfitted': {
+            'properties': self.properties, 'regressor': self.regressor, 'scale': self.scale,
+            'std_ratio_warn': self.std_ratio_warn, 'processing': class_path(self.processing_class),
+        }}
+
+    def __setstate__(self, state: dict) -> None:
+        if 'archive' in state:
+            with zipfile.ZipFile(io.BytesIO(state['archive'])) as archive:
+                restored = GlobalBaseline.read_from(archive, '')
+            self.__dict__.update(restored.__dict__)
+        else:
+            spec = state['unfitted']
+            self._configure(spec['properties'], spec['regressor'], import_object(spec['processing'])(),
+                            spec['scale'], spec['std_ratio_warn'])
+            self.model = None
+            self.fit_report = None
+
     def __repr__(self) -> str:
         state = 'fitted' if self.is_fitted else 'not fitted'
         return (f'GlobalBaseline({self.properties}, {type(self.regressor).__name__}, '
