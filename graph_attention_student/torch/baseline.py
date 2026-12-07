@@ -40,6 +40,7 @@ import importlib
 import importlib.machinery
 import io
 import json
+import os
 import sys
 import typing as t
 import warnings
@@ -560,3 +561,47 @@ def read_from_checkpoint(path: str, processing: t.Optional[t.Any] = None) -> t.O
         if prefix is None:
             return None
         return GlobalBaseline.read_from(archive, prefix, processing)
+
+
+# == use in the experiments ==
+
+def load_dataset_processing(dataset_path: str) -> t.Any:
+    """
+    Loads the Processing instance that ships with a visual graph dataset as ``process.py``.
+    """
+    from visual_graph_datasets.util import dynamic_import
+    path = os.path.join(dataset_path, 'process.py')
+    if not os.path.exists(path):
+        raise BaselineError(f'the dataset "{dataset_path}" has no process.py, so there is no Processing to compute '
+                            f'the global properties with')
+    return dynamic_import(path, 'process_baseline').processing
+
+
+def fit_baseline_from_spec(spec: dict,
+                           processing: t.Any,
+                           graphs_train: t.Sequence[tv.GraphDict],
+                           graphs_val: t.Sequence[tv.GraphDict],
+                           log: t.Callable[[str], None] = print,
+                           ) -> GlobalBaseline:
+    """
+    Creates the baseline described by the ``BASELINE`` parameter of an experiment, fits it on the training graphs
+    and logs how it did. This is the one place where both training pipelines do that.
+
+    :param spec: The ``BASELINE`` dict, see :meth:`GlobalBaseline.from_spec`.
+    :param processing: The Processing instance that computes the properties.
+    :param graphs_train: The graphs to fit on.
+    :param graphs_val: The graphs to compare the residuals against.
+    :param log: The function that receives the log lines.
+    """
+    baseline = GlobalBaseline.from_spec(spec, processing)
+    log(f'fitting the global baseline on {len(graphs_train)} training graphs: '
+        f'{", ".join(baseline.properties)} ({type(baseline.regressor).__name__})')
+    report = baseline.fit(graphs_train, graphs_val)
+    for name in ('train', 'val'):
+        if name in report:
+            stats = report[name]
+            log(f' * {name}: R2 {stats["r2"]:.3f}, MAE {stats["mae"]:.4g}, residual std {stats["residual_std"]:.4g} '
+                f'(target std {stats["target_std"]:.4g})')
+    for warning in report['warnings']:
+        log(f' ! {warning}')
+    return baseline

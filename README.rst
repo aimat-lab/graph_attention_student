@@ -224,6 +224,44 @@ For custom workflows, use the Python API directly:
         output_path="report.pdf"
     )
 
+➖ Taking Out a Global Property
+-------------------------------
+
+Some properties are dominated by something simple about the whole graph, for example the size or the composition of
+a molecule. A model trained on such a property spends its capacity on that part, and its explanations show it. A
+*global baseline* takes this part out: a small regressor predicts the target from a few *named global properties*
+of the graph (see ``processing.list_global_properties()`` in ``visual_graph_datasets``), and MEGAN is trained on what
+that regressor leaves over. The explanation channels then show what a graph has beyond its global properties
+(channel 0: below what they predict, channel 1: above).
+
+.. code-block:: python
+
+    from sklearn.neural_network import MLPRegressor
+    from graph_attention_student.torch.baseline import GlobalBaseline
+
+    baseline = GlobalBaseline(
+        properties=["heavy_atoms", "crippen_logp"],
+        regressor=MLPRegressor(hidden_layer_sizes=(64, 64), alpha=1.0),
+        processing=processing,
+    )
+    baseline.fit(graphs_train, graphs_val)   # fitted on the training graphs only, warns if it overfits
+
+    loader = DataLoader(data_list_from_graphs(graphs_train, baseline=baseline), batch_size=64)
+    model = Megan(node_dim=..., edge_dim=..., baseline=baseline)
+    ...
+    model.save("model.ckpt")                 # the baseline is stored inside the checkpoint
+
+    model = Megan.load("model.ckpt")
+    model.predict_graphs(graphs)                  # the property itself: baseline + residual
+    model.predict_graphs(graphs, residual=True)   # only what the network learned
+    model.forward_graph(graph)                    # graph_output, graph_baseline, graph_residual, explanations
+
+In the experiment files the same is one parameter, ``BASELINE = {"properties": [...], "regressor": "sklearn.linear_model.Ridge"}``.
+The diagnostic report then shows the prediction quality of the total and of the residual and judges the model on the
+residual: a model can predict the property well and still have learned nothing beyond its baseline. A flexible
+regressor overfits its own training graphs, which makes the training residuals smaller than the ones the model sees
+later; ``fit`` warns if the validation residuals are clearly larger and the remedy is a more regularised regressor.
+
 🔍 Examples
 -----------
 

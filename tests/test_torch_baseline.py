@@ -427,3 +427,31 @@ class TestPickling:
         assert not restored.is_fitted and restored.scale is False and restored.regressor.alpha == 2.0
         restored.fit(graphs)
         assert restored.predict(graphs).shape == (20, 1)
+
+
+class TestExperimentHelpers:
+
+    def test_fit_baseline_from_spec_fits_and_logs(self):
+        from graph_attention_student.torch.baseline import fit_baseline_from_spec
+        processing, graphs = molecule_graphs(noise=0.3)
+        lines = []
+        baseline = fit_baseline_from_spec(
+            {'properties': ['heavy_atoms', 'count_O'], 'regressor': 'sklearn.linear_model.Ridge'},
+            processing, graphs[:60], graphs[60:], log=lines.append,
+        )
+        assert baseline.is_fitted
+        assert any('train: R2' in line for line in lines) and any('val: R2' in line for line in lines)
+
+    def test_load_dataset_processing_needs_a_process_file(self, tmp_path):
+        from graph_attention_student.torch.baseline import load_dataset_processing
+        with pytest.raises(BaselineError, match='process.py'):
+            load_dataset_processing(str(tmp_path))
+
+    def test_load_dataset_processing_reads_the_shipped_class(self):
+        from graph_attention_student.torch.baseline import load_dataset_processing
+        import os
+        path = '/media/ssd2/.visual_graph_datasets/datasets/qm9_sub25k'
+        if not os.path.exists(path):
+            pytest.skip('the QM9 test dataset is not available')
+        processing = load_dataset_processing(path)
+        assert 'heavy_atoms' in processing.list_global_properties()
