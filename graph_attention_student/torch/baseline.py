@@ -393,17 +393,21 @@ class GlobalBaseline:
             self.write_to(archive)
 
     @staticmethod
-    def find_prefix(names: t.Sequence[str]) -> str:
+    def find_prefix(names: t.Sequence[str], required: bool = True) -> t.Optional[str]:
         """
         The folder inside an archive, given its member ``names``, that holds the baseline files: the root of a
         standalone file or ``<top folder>/baseline/`` in a checkpoint.
 
-        :raises BaselineError: If the archive holds no baseline, or more than one.
+        :param required: If True, an archive without a baseline is an error, otherwise ``None`` is returned.
+
+        :raises BaselineError: If the archive holds more than one baseline, or none and ``required`` is True.
         """
         if SPEC_FILE in names:
             return ''
         found = [name[:-len(SPEC_FILE)] for name in names if name.endswith('/baseline/' + SPEC_FILE)]
         if not found:
+            if not required:
+                return None
             raise BaselineError('the file contains no baseline: there is no baseline.json in it')
         if len(found) > 1:
             raise BaselineError(f'the file contains more than one baseline: {found}')
@@ -523,3 +527,36 @@ class GlobalBaseline:
         state = 'fitted' if self.is_fitted else 'not fitted'
         return (f'GlobalBaseline({self.properties}, {type(self.regressor).__name__}, '
                 f'{type(self.processing).__name__}, {state})')
+
+
+# == baselines inside model checkpoints ==
+#
+# A checkpoint written by ``torch.save`` is a zip archive whose members all live in one top folder that is named
+# after the file (``model/data.pkl`` for ``model.ckpt``). ``torch.load`` ignores further members inside that
+# folder but refuses members outside of it, so the baseline files go to ``<top folder>/baseline/``.
+
+def append_to_checkpoint(path: str, baseline: GlobalBaseline) -> None:
+    """
+    Adds the baseline files to an existing checkpoint file written by ``torch.save``.
+    """
+    with zipfile.ZipFile(path, mode='a') as archive:
+        names = archive.namelist()
+        if not names:
+            raise BaselineError(f'"{path}" is an empty archive, it is not a torch checkpoint')
+        top_folder = names[0].split('/')[0]
+        if not all(name.startswith(top_folder + '/') for name in names):
+            raise BaselineError(f'the members of "{path}" do not share one top folder, it is not a torch checkpoint')
+        baseline.write_to(archive, prefix=f'{top_folder}/baseline/')
+
+
+def read_from_checkpoint(path: str, processing: t.Optional[t.Any] = None) -> t.Optional[GlobalBaseline]:
+    """
+    Reads the baseline from a checkpoint file, or returns ``None`` if the checkpoint has none.
+    """
+    if not zipfile.is_zipfile(path):
+        return None
+    with zipfile.ZipFile(path) as archive:
+        prefix = GlobalBaseline.find_prefix(archive.namelist(), required=False)
+        if prefix is None:
+            return None
+        return GlobalBaseline.read_from(archive, prefix, processing)

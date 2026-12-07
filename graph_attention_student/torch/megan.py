@@ -25,6 +25,8 @@ from graph_attention_student.torch.utils import EvidentialLoss
 from graph_attention_student.torch.utils import hoyer_square_reg
 from graph_attention_student.torch.model import AbstractGraphModel
 from graph_attention_student.torch.model import UncertaintyEstimatorMixin
+from graph_attention_student.torch.baseline import BaselineError
+from graph_attention_student.torch.baseline import GlobalBaseline
 from graph_attention_student.torch.layers import ParallelHeadAttention
 from graph_attention_student.torch.layers import GraphAttentionLayer
 from graph_attention_student.torch.layers import GraphAttentionLayerV2
@@ -124,7 +126,7 @@ class MveMixin:
         # out_pred: (B, O)
         out_pred = info['graph_output']
         # out_pred: (B, O)
-        out_true = data.y.view(-1, self.out_dim)
+        out_true = self._targets(data)
         # out_var: (B, O)
         out_var = info['graph_variance']
         
@@ -286,6 +288,8 @@ class Megan(MveMixin, AbstractGraphModel):
                  learning_rate: float = 1e-3,
                  lr_scheduler: Optional[str] = None,
                  bn_momentum: float = 0.1,
+                 # global baseline
+                 baseline: t.Optional[GlobalBaseline] = None,
                  ):
         pl.LightningModule.__init__(self)
 
@@ -299,6 +303,18 @@ class Megan(MveMixin, AbstractGraphModel):
         # The last integer value in the list of final_units determines the output dimension of the network aka how
         # many graph properties the network will predict at the same time.
         self.out_dim = final_units[-1]
+
+        # :attr baseline:
+        #       An optional fitted ``GlobalBaseline``: the part of the target that is predicted from named
+        #       global properties of the graph. If it is given, the model is trained on the residual
+        #       ``y - baseline`` only, and the explanation channels refer to that residual (channel 0: below
+        #       what the global properties predict, channel 1: above). ``forward`` then additionally returns
+        #       ``graph_baseline`` and ``graph_total``, and ``forward_graphs`` and ``predict_graphs`` return
+        #       the total ``baseline + residual`` as ``graph_output``. The data has to carry the baseline
+        #       prediction as ``Data.baseline`` (see ``data_list_from_graphs(graphs, baseline=...)``).
+        self.baseline: t.Optional[GlobalBaseline] = None
+        if baseline is not None:
+            self.baseline = self._checked_baseline(baseline, prediction_mode, self.out_dim)
         self.importance_factor = importance_factor
         
         # ~ validating the parameters
@@ -642,6 +658,9 @@ class Megan(MveMixin, AbstractGraphModel):
             'regression_split':         regression_split,
             'graph_attr_dim':           graph_attr_dim,
             'graph_attr_mode':          graph_attr_mode,
+            # The baseline itself is not a hyperparameter: it is stored as files inside the checkpoint (see
+            # AbstractGraphModel.save), and this marker only records that there has to be one.
+            'baseline':                 'embedded' if self.baseline is not None else None,
             'label_smoothing':          label_smoothing,
             'class_weights':            class_weights,
             'output_norm':              output_norm,
@@ -1260,10 +1279,83 @@ class Megan(MveMixin, AbstractGraphModel):
             'edge_importance_norm': edge_importance_norm,
         }
         
+        # With a baseline the output above is the residual. The prediction for the property itself is the sum.
+        if self.baseline is not None:
+            baseline_value = getattr(data, 'baseline', None)
+            if baseline_value is not None:
+                baseline_value = baseline_value.view(-1, self.out_dim).to(output.dtype)
+                info['graph_baseline'] = baseline_value
+                info['graph_total'] = output + baseline_value
+        
         if hasattr(self, 'after_forward'):
             info = self.after_forward(data, info)
         
         return info
+
+    # == global baseline ==
+
+    @staticmethod
+    def _checked_baseline(baseline: t.Any, prediction_mode: str, out_dim: int) -> GlobalBaseline:
+        if isinstance(baseline, str):
+            raise BaselineError(
+                'this model was saved with a global baseline, but the baseline files were not found. Load the '
+                'checkpoint with Megan.load(path), which reads them from the file. A checkpoint is written with '
+                'its baseline by model.save(path), not by torch.save.'
+            )
+        if not isinstance(baseline, GlobalBaseline):
+            raise BaselineError(f'baseline has to be a GlobalBaseline, got {type(baseline).__name__}')
+        if not baseline.is_fitted:
+            raise BaselineError('the baseline has to be fitted before it can be given to a model, call baseline.fit()')
+        if prediction_mode != 'regression':
+            raise BaselineError('a global baseline is only supported for regression models')
+        if out_dim != 1:
+            raise BaselineError(f'a global baseline predicts a single target, but the model has {out_dim} outputs')
+        return baseline
+
+    def _targets(self, data: Data) -> torch.Tensor:
+        """
+        The targets that the network is trained on, shape (B, O): the labels ``data.y``, minus the baseline
+        prediction ``data.baseline`` if the model has a baseline.
+        """
+        targets = data.y.view(-1, self.out_dim)
+        if self.baseline is None:
+            return targets
+
+        baseline_value = getattr(data, 'baseline', None)
+        if baseline_value is None:
+            raise BaselineError(
+                'this model has a global baseline, so every batch needs the baseline prediction as '
+                '"baseline". Build the data with data_list_from_graphs(graphs, baseline=model.baseline).'
+            )
+        return targets - baseline_value.view(-1, self.out_dim).to(targets.dtype)
+
+    def forward_graphs(self, graphs: List[tv.GraphDict], batch_size: int = 256) -> List[dict]:
+        """
+        See ``AbstractGraphModel.forward_graphs``. For a model with a global baseline, ``graph_output`` of each
+        result is the total prediction of the property, and ``graph_baseline`` and ``graph_residual`` hold its
+        two parts. The node and edge importances explain ``graph_residual``.
+        """
+        results = super().forward_graphs(graphs, batch_size=batch_size)
+        if self.baseline is not None:
+            for result in results:
+                result['graph_residual'] = result['graph_output']
+                result['graph_output'] = result.pop('graph_total')
+        return results
+
+    def predict_graphs(self,
+                       graphs: List[tv.GraphDict],
+                       batch_size: int = AbstractGraphModel.BATCH_SIZE,
+                       residual: bool = False,
+                       ) -> np.ndarray:
+        """
+        See ``AbstractGraphModel.predict_graphs``.
+
+        :param residual: For a model with a global baseline: return only the part that the network learned
+            instead of the total prediction. A model without baseline returns the same in both cases.
+        """
+        results = self.forward_graphs(graphs, batch_size=batch_size)
+        key = 'graph_residual' if (residual and self.baseline is not None) else 'graph_output'
+        return np.stack([result[key] for result in results], axis=0)
         
     def _regression_split_value(self, out_true: torch.Tensor) -> torch.Tensor:
         """
@@ -1279,7 +1371,7 @@ class Megan(MveMixin, AbstractGraphModel):
         batch_size = np.max(data.batch.cpu().numpy()) + 1
         
         # out_pred: (B, O)
-        out_true = data.y.view(-1, self.out_dim)
+        out_true = self._targets(data)
         
         # 07.08.24
         # ~ updating running mean
@@ -1705,7 +1797,7 @@ class Megan(MveMixin, AbstractGraphModel):
         out_pred = info['graph_output']
         
         # out_pred: (B, O)
-        out_true = data.y.view(-1, self.out_dim)
+        out_true = self._targets(data)
         
         # In the classification case the model outputs the classification LOGITS and it has to 
         # stay like that, but for the loss calculation we need the class proabilities which is 
@@ -2153,7 +2245,7 @@ class Megan(MveMixin, AbstractGraphModel):
         # out_pred: (B, O)
         out_pred = info['graph_output']
         # out_pred: (B, O)
-        out_true = data.y.view(out_pred.shape)
+        out_true = self._targets(data).view(out_pred.shape)
         
         if self.importance_mode == 'regression':
             
@@ -2402,6 +2494,10 @@ class Megan(MveMixin, AbstractGraphModel):
     
         # out_true: (num_graphs, num_channels)
         out_true = values_true
+        # With a global baseline the labels are the total values, but the explanation channels (and the loss
+        # that trains them) refer to the residual.
+        if len(results) > 0 and 'graph_baseline' in results[0]:
+            out_true = out_true - np.stack([result['graph_baseline'] for result in results]).reshape(out_true.shape)
         
         if self.importance_mode == 'regression':
             
@@ -2525,6 +2621,9 @@ class MeganEnsemble(AbstractGraphModel, UncertaintyEstimatorMixin):
         
         # All the models in the ensemble must have the same prediction mode (regression / classification)
         # otherwise it doesn't make sense to form an ensemble.
+        if any(getattr(model, 'baseline', None) is not None for model in models):
+            raise NotImplementedError('a MeganEnsemble of models with a global baseline is not supported yet')
+
         prediction_modes = set([model.prediction_mode for model in models])
         assert len(prediction_modes) == 1, 'All models in the ensemble must have the same prediction mode!'
         self.prediction_mode = prediction_modes.pop()
