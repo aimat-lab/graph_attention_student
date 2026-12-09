@@ -2346,6 +2346,10 @@ class Megan(MveMixin, AbstractGraphModel):
         return export_megan_onnx(
             self, out_dir, example_graphs, processing=processing, **kwargs)
 
+    # Only the outputs are needed. With gradient tracking, the 4 forward passes over a batch of up to
+    # 10,000 graphs kept their autograd graphs alive, which took about 30 GB of memory for 5,000
+    # RbMotifs graphs with two channels, against under 2 GB without.
+    @torch.no_grad()
     def leave_one_out_deviations(self,
                                  graphs: t.List[tv.GraphDict],
                                  batch_size: int = 10_000,

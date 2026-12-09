@@ -129,6 +129,17 @@ def test_megan_leave_one_out_deviations(num_graphs, node_dim, edge_dim, output_d
     assert isinstance(deviations, np.ndarray)
     assert deviations.shape == (num_graphs, output_dim, num_channels)
 
+    # The deviations are computed without gradient tracking and match those computed by hand.
+    model.eval()
+    data = next(iter(DataLoader(data_list_from_graphs(graphs), batch_size=num_graphs)))
+    with torch.enable_grad():
+        output = model(data)['graph_output']
+        mask = torch.ones((data.x.shape[0], num_channels))
+        mask[:, 0] = 0.0
+        masked = model(data, node_mask=mask)['graph_output']
+    np.testing.assert_allclose(model.leave_one_out_deviations(graphs)[:, :, 0],
+                               (output - masked).detach().numpy(), rtol=1e-4, atol=1e-5)
+
     fig = plot_leave_one_out_analysis(
         deviations, 
         num_targets=output_dim, 
