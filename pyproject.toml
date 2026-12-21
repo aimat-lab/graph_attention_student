@@ -103,7 +103,28 @@ include = [
 exclude = [
     "graph_attention_student/experiments/results",
     "graph_attention_student/examples/results",
+    # Data and analysis scripts of the explanation studies (AqSolDB size, TADF, QM9, rb_dual_motifs,
+    # mutagenicity). They are about 20 MB of csv / json / joblib / png that no library code reads, and
+    # shipping them made the wheel 6 times larger than 1.6.0. The experiment files that refer to them
+    # only run from a repository checkout.
+    "graph_attention_student/experiments/aqsoldb_size",
+    "graph_attention_student/experiments/tadf_offchannel",
+    "graph_attention_student/experiments/qm9_offchannel",
+    "graph_attention_student/experiments/rb_dual_offchannel",
+    "graph_attention_student/experiments/mutagenicity_offchannel",
     "venv",
+]
+
+# The source distribution leaves out the same study folders.
+[tool.hatch.build.targets.sdist]
+exclude = [
+    "graph_attention_student/experiments/results",
+    "graph_attention_student/examples/results",
+    "graph_attention_student/experiments/aqsoldb_size",
+    "graph_attention_student/experiments/tadf_offchannel",
+    "graph_attention_student/experiments/qm9_offchannel",
+    "graph_attention_student/experiments/rb_dual_offchannel",
+    "graph_attention_student/experiments/mutagenicity_offchannel",
 ]
 
 # --- Pytest configuration ---
