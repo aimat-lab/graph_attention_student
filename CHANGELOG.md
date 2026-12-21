@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.8.0 - 2026-12-21
+
+Version 1.7.0 was never published to PyPI. This release includes everything in it (the ONNX export, below) and
+everything since.
 
 Global Baseline
 
