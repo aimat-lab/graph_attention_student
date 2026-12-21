@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+Global Baseline
+
+A model can now be trained on what is left of the target after a small regressor has explained the part that is
+predicted from *named global properties* of the graph, such as its size or composition. The explanation channels
+then show what a graph has beyond those properties. Everything is opt-in; without a baseline nothing changes.
+
+- New `graph_attention_student.torch.baseline.GlobalBaseline`: names of global properties (computed by the dataset's
+  Processing, `visual_graph_datasets >= 0.18`), a scikit-learn style regressor, `fit(graphs_train, graphs_val)`
+  (training graphs only; warns if the validation residuals are clearly larger than the training ones), `predict`,
+  `save` and `load`. Stored as `baseline.json` and `regressor.joblib`.
+- `Megan(baseline=...)` trains on `y - baseline` (one helper, `_targets`, at the four places that read the labels). The
+  prediction methods return the total: `forward_graphs` and `predict_graphs` give the property itself, with
+  `graph_baseline` and `graph_residual` alongside and `predict_graphs(residual=True)` for the learned part.
+- The baseline is saved as two more files inside the checkpoint zip and restored by `Megan.load`, so a checkpoint
+  stays self-contained. Checkpoints without a baseline are unchanged and old ones load as before.
+- `data_from_graph`, `data_list_from_graphs`, `SmilesDataset` and `GraphDataLoader` take `baseline=` and attach
+  `Data.baseline`.
+- The diagnostic report gets a `baseline` block, total and residual metrics side by side, and judges the prediction
+  axis on the residual R2. The scorecard shows the key numbers and the fit warnings.
+- `vgd_torch__megan.py` and `train_model__megan.py` get a `BASELINE` parameter.
+- Not supported yet: `MeganEnsemble` with baselines, classification, several targets, ONNX export of the baseline.
+
 ## 1.7.0 - 2026-10-20
 
 ONNX Export and Browser-Ready Training

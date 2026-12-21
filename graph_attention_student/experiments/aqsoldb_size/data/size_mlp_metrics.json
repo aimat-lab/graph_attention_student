@@ -1,0 +1,30 @@
+{
+  "train": {
+    "r2": 0.39676032596598676,
+    "mae": 1.3941747414840882,
+    "rmse": 1.8106765204259907,
+    "n": 6861
+  },
+  "val": {
+    "r2": 0.43019527751342,
+    "mae": 1.2787667349490994,
+    "rmse": 1.662870829128669,
+    "n": 762
+  },
+  "test": {
+    "r2": 0.40373144039407294,
+    "mae": 1.3589014543400535,
+    "rmse": 1.803294732621485,
+    "n": 1000
+  },
+  "config": {
+    "input": "vx (McGowan volume, 100 cm^3/mol), standardised",
+    "hidden_layer_sizes": [
+      32,
+      32
+    ],
+    "target": "logs, standardised (TransformedTargetRegressor)",
+    "fit_on": "train split only",
+    "n_iter": 80
+  }
+}

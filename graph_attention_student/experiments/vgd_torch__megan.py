@@ -47,6 +47,7 @@ from graph_attention_student.visualization import plot_embeddings_3d
 from graph_attention_student.visualization import plot_embeddings_2d
 from graph_attention_student.visualization import plot_leave_one_out_analysis
 from graph_attention_student.torch.evaluation import generate_diagnostic_report
+from graph_attention_student.torch.baseline import fit_baseline_from_spec, load_dataset_processing
 from graph_attention_student.torch.data import data_list_from_graphs
 from graph_attention_student.torch.model import AbstractGraphModel
 from graph_attention_student.torch.megan import Megan
@@ -288,6 +289,17 @@ USE_SWA: bool = False
 #       The number of the last epochs of the training process that will be used to determine the mean weights 
 #       at the end of the training process.
 SWA_EPOCHS: int = 10
+# :param BASELINE:
+#       Optionally the description of a global baseline: the part of the target that is predicted from named global
+#       properties of the graph, such as its size or composition. If this is given, the baseline is fitted on the
+#       training graphs, the network is trained on the residual only, and the explanation channels show what the
+#       graph has beyond that (channel 0: below what the global properties predict, channel 1: above). The model
+#       still predicts the property itself, and the checkpoint carries the baseline.
+#       This is a dict with the keys "properties" (names from processing.list_global_properties() of the dataset's
+#       processing), "regressor" (an import path such as "sklearn.linear_model.Ridge"), optionally
+#       "regressor_kwargs", "scale" and "std_ratio_warn". See graph_attention_student.torch.baseline.
+#       The default None trains on the property itself.
+BASELINE: t.Optional[dict] = None
 
 
 __DEBUG__ = True
@@ -336,14 +348,32 @@ def train_model(e: Experiment,
     graphs_test = [index_data_map[i]['metadata']['graph'] for i in test_indices]
     graphs_val = [index_data_map[i]['metadata']['graph'] for i in val_indices]
     
+    # ~ global baseline
+    # The baseline is fitted on the training graphs only; the validation graphs just show whether it overfits.
+    baseline = None
+    if e.BASELINE is not None:
+        baseline = fit_baseline_from_spec(
+            spec=e.BASELINE,
+            processing=load_dataset_processing(dataset_path),
+            graphs_train=graphs_train,
+            graphs_val=graphs_val,
+            log=e.log,
+        )
+        e.commit_json('baseline_fit.json', baseline.fit_report)
+        baseline.save(os.path.join(e.path, 'baseline.zip'))
+        # The graphs that the callbacks predict after every epoch carry their baseline value, so that it is not
+        # computed again each time.
+        graphs_val = baseline.attach(graphs_val)
+        graphs_test = baseline.attach(graphs_test)
+
     train_loader = DataLoader(
-        data_list_from_graphs(graphs_train), 
+        data_list_from_graphs(graphs_train, baseline=baseline), 
         batch_size=e.BATCH_SIZE, 
         shuffle=True,
         #persistent_workers=False,
     )
     test_loader = DataLoader(
-        data_list_from_graphs(graphs_test), 
+        data_list_from_graphs(graphs_test, baseline=baseline), 
         batch_size=e.BATCH_SIZE, 
         shuffle=False,
         #persisetent_workers=False,
@@ -608,6 +638,16 @@ def train_model(e: Experiment,
                     if 'RDT_WARMUP' in e.parameters else 0.0),
         rdt_ramp=(e.RDT_RAMP
                   if 'RDT_RAMP' in e.parameters else 0.3),
+        # The subset fidelity term and the weight of the off-channel term (see the Megan attributes
+        # of the same names); both fall back to the values that leave training unchanged.
+        fidelity_subset_factor=(e.FIDELITY_SUBSET_FACTOR
+                                if 'FIDELITY_SUBSET_FACTOR' in e.parameters else 0.0),
+        fidelity_subset_fraction=(e.FIDELITY_SUBSET_FRACTION
+                                  if 'FIDELITY_SUBSET_FRACTION' in e.parameters else 0.15),
+        off_channel_factor=(e.OFF_CHANNEL_FACTOR
+                            if 'OFF_CHANNEL_FACTOR' in e.parameters else 1.0),
+        difference_margin_class_weights=(e.DIFFERENCE_MARGIN_CLASS_WEIGHTS
+                                         if 'DIFFERENCE_MARGIN_CLASS_WEIGHTS' in e.parameters else None),
         prediction_mode=e.DATASET_TYPE,
         prediction_factor=e.PREDICTION_FACTOR,
         normalize_embedding=e.NORMALIZE_EMBEDDING,
@@ -624,6 +664,7 @@ def train_model(e: Experiment,
         uniformity_t=getattr(e, 'UNIFORMITY_T', 2.0),
         learning_rate=e.LEARNING_RATE,
         lr_scheduler=e.LR_SCHEDULER,
+        baseline=baseline,
     )
     
     e.log(f'starting model training with {e.EPOCHS} epochs...')

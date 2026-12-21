@@ -10,6 +10,8 @@ from torch_geometric.loader import DataLoader
 
 from graph_attention_student.utils import get_version
 from graph_attention_student.torch.data import data_list_from_graphs
+from graph_attention_student.torch.baseline import append_to_checkpoint
+from graph_attention_student.torch.baseline import read_from_checkpoint
 
 
 # torch >= 2.6 changed the default of ``torch.load`` to ``weights_only=True``, which rejects the
@@ -224,7 +226,11 @@ class AbstractGraphModel(pl.LightningModule):
         :returns: model instance
         """
         try:
-            model = cls.load_from_checkpoint(path)
+            # The baseline of the model is part of the checkpoint file. It is handed to the constructor, which
+            # replaces the "embedded" marker that is stored among the hyperparameters.
+            baseline = read_from_checkpoint(path)
+            kwargs = {} if baseline is None else {'baseline': baseline}
+            model = cls.load_from_checkpoint(path, **kwargs)
             model.eval()
             return model
             
@@ -285,6 +291,12 @@ class AbstractGraphModel(pl.LightningModule):
             #           the loading process fails due to a version mismatch...
             'version': get_version(),
         }, path)
+
+        # The fitted baseline of a model that has one (see graph_attention_student.torch.baseline) is stored as
+        # two more files inside the checkpoint archive, so that the checkpoint is self-contained.
+        baseline = getattr(self, 'baseline', None)
+        if baseline is not None:
+            append_to_checkpoint(path, baseline)
     
     def _loader_from_graphs(self,
                             graphs: List[tv.GraphDict], 
@@ -300,7 +312,8 @@ class AbstractGraphModel(pl.LightningModule):
         
         :returns: a DataLoader instance.
         """
-        data_list = data_list_from_graphs(graphs)
+        # A model that has a global baseline needs its prediction in every Data object.
+        data_list = data_list_from_graphs(graphs, baseline=getattr(self, 'baseline', None))
         loader = DataLoader(data_list, batch_size=batch_size, shuffle=False)
         return loader
     

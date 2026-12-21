@@ -119,12 +119,21 @@ def _compute_raw(model, graphs: List[dict]) -> dict:
     values_pred = np.array([np.asarray(r['graph_output']).flatten() for r in results])
     # leave_one_out: (B, O, K)
     leave_one_out = model.leave_one_out_deviations(graphs)
-    return {
+    raw = {
         'results': results,
         'values_true': values_true,
         'values_pred': values_pred,
         'leave_one_out': leave_one_out,
     }
+
+    # A model with a global baseline predicts the total (values_pred), but the explanations and the leave-one-out
+    # deviations refer to the residual, the part that the network learned. Both views are kept.
+    if getattr(model, 'baseline', None) is not None:
+        values_baseline = np.array([np.asarray(r['graph_baseline']).flatten() for r in results])
+        raw['values_baseline'] = values_baseline
+        raw['values_true_residual'] = values_true - values_baseline
+        raw['values_pred_residual'] = np.array([np.asarray(r['graph_residual']).flatten() for r in results])
+    return raw
 
 
 # == INDIVIDUAL AXES ==
@@ -138,11 +147,26 @@ def _axis_prediction(model, raw: dict) -> dict:
         mae = _f(mean_absolute_error(values_true, values_pred))
         rmse = _f(np.sqrt(np.mean((values_true - values_pred) ** 2)))
         verdict = WARN if r2 < PRED_R2_WARN else PASS
-        return {
+        axis = {
             'verdict': verdict,
             'r2': r2, 'mae': mae, 'rmse': rmse,
             'threshold': {'r2_warn': PRED_R2_WARN},
         }
+        if 'values_true_residual' in raw:
+            # With a global baseline the headline numbers above are those of the total prediction, the property
+            # itself. The verdict, however, is judged on the residual: that is what the network learned and
+            # what the explanations are about. A model can have a total R2 of 0.99 and still have learned
+            # nothing, if the baseline explains almost all of it.
+            truth, pred = raw['values_true_residual'], raw['values_pred_residual']
+            residual_r2 = _f(r2_score(truth, pred))
+            axis['residual'] = {
+                'r2': residual_r2,
+                'mae': _f(mean_absolute_error(truth, pred)),
+                'rmse': _f(np.sqrt(np.mean((truth - pred) ** 2))),
+            }
+            axis['judged_on'] = 'residual'
+            axis['verdict'] = WARN if residual_r2 < PRED_R2_WARN else PASS
+        return axis
     else:
         yt = np.argmax(values_true, axis=1)
         yp = np.argmax(values_pred, axis=1)
@@ -315,7 +339,8 @@ def _fidelity_sign_and_magnitude(model, raw: dict) -> t.Tuple[dict, dict, np.nda
     # -- magnitude --
     # target scale to make the magnitude interpretable/relative
     if model.prediction_mode == 'regression':
-        target_scale = float(np.std(values_true)) or 1.0
+        # The deviations are changes of the network output, which is the residual if there is a baseline.
+        target_scale = float(np.std(raw.get('values_true_residual', values_true))) or 1.0
     else:
         target_scale = 1.0
 
@@ -478,7 +503,7 @@ def compute_diagnostics(model,
         except Exception:
             reg_ref = None
 
-    return {
+    report = {
         'overall': {
             'verdict': overall_verdict,
             'reasons': reasons,
@@ -492,6 +517,35 @@ def compute_diagnostics(model,
         },
         'divergence': divergence,
         'axes': axes,
+    }
+    if 'values_baseline' in raw:
+        report['baseline'] = _baseline_block(model, raw)
+    return report
+
+
+def _baseline_block(model, raw: dict) -> dict:
+    """
+    What the global baseline of the model contributes: its description and fit report, and how well the
+    baseline alone predicts the evaluated graphs. The ``residual_share_of_variance`` is the share of the
+    variance of the labels that is left for the network: one minus the R2 of the baseline.
+    """
+    baseline = model.baseline
+    truth, base = raw['values_true'], raw['values_baseline']
+    baseline_r2 = _f(r2_score(truth, base))
+    fit_report = baseline.fit_report or {}
+    return {
+        'properties': list(baseline.properties),
+        'regressor': type(baseline.regressor).__name__,
+        'processing': type(baseline.processing).__name__,
+        'fit_report': fit_report,
+        'on_eval_graphs': {
+            'r2': baseline_r2,
+            'mae': _f(mean_absolute_error(truth, base)),
+            'residual_std': _f(np.std(raw['values_true_residual'])),
+            'target_std': _f(np.std(truth)),
+            'residual_share_of_variance': _f(1.0 - baseline_r2),
+        },
+        'warnings': list(fit_report.get('warnings', [])),
     }
 
 
@@ -716,6 +770,22 @@ def _render_scorecard(report: dict,
         for r in report['overall']['reasons']:
             ax_txt.text(0.02, y, f'- {r}', fontsize=8, transform=ax_txt.transAxes)
             y -= 0.05
+
+    baseline = report.get('baseline')
+    if baseline:
+        y -= 0.04
+        prediction = axes_report['prediction']
+        on_eval = baseline['on_eval_graphs']
+        ax_txt.text(0.0, y, f'baseline: {", ".join(baseline["properties"])} ({baseline["regressor"]})',
+                    fontsize=8, fontweight='bold', transform=ax_txt.transAxes)
+        y -= 0.05
+        ax_txt.text(0.02, y, f'R2 of baseline alone {on_eval["r2"]:.3f}, total {prediction["r2"]:.3f}, '
+                             f'residual {prediction.get("residual", {}).get("r2", float("nan")):.3f}',
+                    fontsize=8, transform=ax_txt.transAxes)
+        for warning in baseline['warnings']:
+            y -= 0.05
+            ax_txt.text(0.02, y, '! ' + (warning[:70] + '...' if len(warning) > 70 else warning), fontsize=7,
+                        color=_VERDICT_COLOR[WARN], transform=ax_txt.transAxes)
 
     fig.suptitle('MEGAN post-training scorecard', fontsize=13, fontweight='bold')
     plt.tight_layout(rect=[0, 0, 1, 0.95])

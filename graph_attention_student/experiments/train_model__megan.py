@@ -49,6 +49,7 @@ from graph_attention_student.visualization import plot_embeddings_3d
 from graph_attention_student.visualization import plot_embeddings_2d
 from graph_attention_student.visualization import plot_leave_one_out_analysis
 from graph_attention_student.torch.evaluation import generate_diagnostic_report
+from graph_attention_student.torch.baseline import fit_baseline_from_spec
 from graph_attention_student.torch.data import data_list_from_graphs
 from graph_attention_student.torch.model import AbstractGraphModel
 from graph_attention_student.torch.megan import Megan
@@ -251,6 +252,16 @@ USE_SWA: bool = False
 # :param SWA_EPOCHS:
 #       Number of final epochs for SWA averaging.
 SWA_EPOCHS: int = 10
+# :param BASELINE:
+#       Optionally the description of a global baseline: the part of the target that is predicted from named global
+#       properties of the molecule, such as its size or composition. If this is given, the baseline is fitted on the
+#       training molecules, the network is trained on the residual only, and the explanation channels show what a
+#       molecule has beyond that (channel 0: below what the global properties predict, channel 1: above). The model
+#       still predicts the property itself, and the checkpoint carries the baseline.
+#       A dict with the keys "properties" (names from processing.list_global_properties(), for molecules for example
+#       "heavy_atoms" or "crippen_logp"), "regressor" (an import path such as "sklearn.linear_model.Ridge"),
+#       optionally "regressor_kwargs", "scale" and "std_ratio_warn". The default None trains on the property itself.
+BASELINE: t.Optional[dict] = None
 
 
 __DEBUG__ = True
@@ -318,20 +329,38 @@ def train_model(e: Experiment,
     graphs_test = [index_data_map[i]['metadata']['graph'] for i in test_indices]
     graphs_val = [index_data_map[i]['metadata']['graph'] for i in val_indices]
 
+    # ~ global baseline
+    # The baseline is fitted on the training graphs only; the validation graphs just show whether it overfits.
+    baseline = None
+    if e.BASELINE is not None:
+        baseline = fit_baseline_from_spec(
+            spec=e.BASELINE,
+            processing=e.apply_hook('load_processing'),
+            graphs_train=graphs_train,
+            graphs_val=graphs_val,
+            log=e.log,
+        )
+        e.commit_json('baseline_fit.json', baseline.fit_report)
+        baseline.save(os.path.join(e.path, 'baseline.zip'))
+        # The graphs that the callbacks predict after every epoch carry their baseline value, so that it is not
+        # computed again each time.
+        graphs_val = baseline.attach(graphs_val)
+        graphs_test = baseline.attach(graphs_test)
+
     train_loader = DataLoader(
-        data_list_from_graphs(graphs_train),
+        data_list_from_graphs(graphs_train, baseline=baseline),
         batch_size=e.BATCH_SIZE,
         shuffle=True,
     )
     # Validate/monitor on the VALIDATION set (never the test set) so the test set stays
     # untouched until the final unbiased evaluation.
     val_loader = DataLoader(
-        data_list_from_graphs(graphs_val),
+        data_list_from_graphs(graphs_val, baseline=baseline),
         batch_size=e.BATCH_SIZE,
         shuffle=False,
     )
     test_loader = DataLoader(
-        data_list_from_graphs(graphs_test),
+        data_list_from_graphs(graphs_test, baseline=baseline),
         batch_size=e.BATCH_SIZE,
         shuffle=False,
     )
@@ -950,6 +979,12 @@ def train_model(e: Experiment,
         fidelity_factor=e.FIDELITY_FACTOR,
         regression_reference=e.REGRESSION_REFERENCE,
         regression_margin=e.REGRESSION_MARGIN,
+        # Optional graph-level input features (see Megan.graph_attr_dim). Looked up defensively like
+        # the knobs below: an experiment that defines none of these trains the original model.
+        graph_attr_dim=(e.GRAPH_ATTR_DIM
+                        if 'GRAPH_ATTR_DIM' in e.parameters else 0),
+        graph_attr_mode=(e.GRAPH_ATTR_MODE
+                         if 'GRAPH_ATTR_MODE' in e.parameters else 'concat'),
         # The 1.6.0 explanation-objective redesign was wired into vgd_torch__megan.py only,
         # so this CSV-based training path could not reach it: setting RDT_FACTOR in a
         # sub-experiment here silently did nothing, because the value never reached the
@@ -975,6 +1010,12 @@ def train_model(e: Experiment,
                      if 'RDT_SAMPLES' in e.parameters else 1),
         rdt_warmup=(e.RDT_WARMUP
                     if 'RDT_WARMUP' in e.parameters else 0.0),
+        fidelity_subset_factor=(e.FIDELITY_SUBSET_FACTOR
+                                if 'FIDELITY_SUBSET_FACTOR' in e.parameters else 0.0),
+        fidelity_subset_fraction=(e.FIDELITY_SUBSET_FRACTION
+                                  if 'FIDELITY_SUBSET_FRACTION' in e.parameters else 0.15),
+        off_channel_factor=(e.OFF_CHANNEL_FACTOR
+                            if 'OFF_CHANNEL_FACTOR' in e.parameters else 1.0),
         rdt_ramp=(e.RDT_RAMP
                   if 'RDT_RAMP' in e.parameters else 0.3),
         prediction_mode=e.DATASET_TYPE,
@@ -993,6 +1034,7 @@ def train_model(e: Experiment,
         uniformity_t=getattr(e, 'UNIFORMITY_T', 2.0),
         learning_rate=e.LEARNING_RATE,
         lr_scheduler=e.LR_SCHEDULER,
+        baseline=baseline,
     )
 
     e.log(f'starting model training with {e.EPOCHS} epochs...')

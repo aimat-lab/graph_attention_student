@@ -24,6 +24,8 @@ from graph_attention_student.torch.utils import EvidentialLoss
 from graph_attention_student.torch.utils import hoyer_square_reg
 from graph_attention_student.torch.model import AbstractGraphModel
 from graph_attention_student.torch.model import UncertaintyEstimatorMixin
+from graph_attention_student.torch.baseline import BaselineError
+from graph_attention_student.torch.baseline import GlobalBaseline
 from graph_attention_student.torch.layers import ParallelHeadAttention
 from graph_attention_student.torch.layers import GraphAttentionLayer
 from graph_attention_student.torch.layers import GraphAttentionLayerV2
@@ -123,7 +125,7 @@ class MveMixin:
         # out_pred: (B, O)
         out_pred = info['graph_output']
         # out_pred: (B, O)
-        out_true = data.y.view(-1, self.out_dim)
+        out_true = self._targets(data)
         # out_var: (B, O)
         out_var = info['graph_variance']
         
@@ -234,12 +236,15 @@ class Megan(MveMixin, AbstractGraphModel):
                  regression_reference: float = 0.0,
                  regression_margin: float = 0.0,
                  regression_split: t.Optional[float] = None,
+                 graph_attr_dim: int = 0,
+                 graph_attr_mode: t.Literal['concat', 'offset'] = 'concat',
                  sparsity_factor: float = 0.0,
                  # ~ explanation loss redesign
                  # These defaults reproduce the original behaviour, so an experiment that does not
                  # set them trains exactly as it did before. See the attribute docstrings below.
                  explanation_objective: t.Literal['pooled_bce', 'difference_margin'] = 'pooled_bce',
                  difference_margin_scale: float = 1.0,
+                 difference_margin_class_weights: t.Optional[t.List[float]] = None,
                  spread_factor: float = 0.0,
                  polar_factor: float = 0.0,
                  rdt_factor: float = 0.0,
@@ -248,6 +253,9 @@ class Megan(MveMixin, AbstractGraphModel):
                  rdt_use_raw: bool = False,
                  rdt_warmup: float = 0.0,
                  rdt_ramp: float = 0.3,
+                 fidelity_subset_factor: float = 0.0,
+                 fidelity_subset_fraction: float = 0.15,
+                 off_channel_factor: float = 1.0,
                  leave_one_out_fix: bool = True,
                  attention_aggregation: t.Literal['sum', 'min', 'max'] = 'max',
                  normalize_embedding: bool = False,
@@ -279,6 +287,8 @@ class Megan(MveMixin, AbstractGraphModel):
                  learning_rate: float = 1e-3,
                  lr_scheduler: Optional[str] = None,
                  bn_momentum: float = 0.1,
+                 # global baseline
+                 baseline: t.Optional[GlobalBaseline] = None,
                  ):
         pl.LightningModule.__init__(self)
 
@@ -292,6 +302,18 @@ class Megan(MveMixin, AbstractGraphModel):
         # The last integer value in the list of final_units determines the output dimension of the network aka how
         # many graph properties the network will predict at the same time.
         self.out_dim = final_units[-1]
+
+        # :attr baseline:
+        #       An optional fitted ``GlobalBaseline``: the part of the target that is predicted from named
+        #       global properties of the graph. If it is given, the model is trained on the residual
+        #       ``y - baseline`` only, and the explanation channels refer to that residual (channel 0: below
+        #       what the global properties predict, channel 1: above). ``forward`` then additionally returns
+        #       ``graph_baseline`` and ``graph_total``, and ``forward_graphs`` and ``predict_graphs`` return
+        #       the total ``baseline + residual`` as ``graph_output``. The data has to carry the baseline
+        #       prediction as ``Data.baseline`` (see ``data_list_from_graphs(graphs, baseline=...)``).
+        self.baseline: t.Optional[GlobalBaseline] = None
+        if baseline is not None:
+            self.baseline = self._checked_baseline(baseline, prediction_mode, self.out_dim)
         self.importance_factor = importance_factor
         
         # ~ validating the parameters
@@ -332,6 +354,18 @@ class Megan(MveMixin, AbstractGraphModel):
         #       are treated as having no evidence, and the difference_margin objective then pushes
         #       both of their channels towards zero.
         self.regression_split = regression_split
+        # :attr graph_attr_dim:
+        #       Number of graph-level input features per graph (data.graph_attr, shape (B, D)), for
+        #       example the standardised size of a molecule. 0 (the default) is the original model.
+        #       The features never pass through the node masks: they are neither explained nor
+        #       ablated, so a channel ablation leaves them intact.
+        # :attr graph_attr_mode:
+        #       'concat' appends them to the input of the final dense layers, next to the pooled
+        #       channel embeddings, so the network can condition on them (including interactions
+        #       with the channels). 'offset' adds a small separate network of them to the output,
+        #       a purely additive path that cannot interact with the channels.
+        self.graph_attr_dim = graph_attr_dim
+        self.graph_attr_mode = graph_attr_mode
         self.sparsity_factor = sparsity_factor
         # :attr explanation_objective:
         #       'pooled_bce' is the original: drive a per-channel SUM of importances to a constant
@@ -347,6 +381,21 @@ class Megan(MveMixin, AbstractGraphModel):
         #       learned: a learned margin has a monotonically positive gradient, so the model would
         #       simply drive it to zero and switch the objective off.
         self.difference_margin_scale = difference_margin_scale
+        # :attr difference_margin_class_weights:
+        #       Classification only: one weight per class for the margin term of the
+        #       difference-margin objective. None (the default) weighs every class with 1, the
+        #       behaviour so far.
+        #
+        #       The margin asks the channel of a graph's TRUE class to lead the strongest other
+        #       channel by a constant, whatever the graph looks like. That presumes every class has
+        #       something to point at. A class that is the ABSENCE of a pattern does not - in
+        #       mutagenicity, non-mutagenic means that no alert is present - and the margin then
+        #       demands a mask of fixed size for evidence that does not exist: measured, 7 to 10
+        #       atoms marked non-mutagenic per non-mutagenic molecule, most of which do not change
+        #       the prediction when switched off. A weight of 0 for such a class removes the demand
+        #       for it; its graphs are still subject to the off-channel term, so the other classes'
+        #       channels are still pushed to zero on them.
+        self.difference_margin_class_weights = difference_margin_class_weights
         # :attr spread_factor:
         #       Weight of the spread penalty, which charges for how widely the mask's mass is
         #       distributed rather than for how much of it there is. A penalty on total mass alone
@@ -489,6 +538,52 @@ class Megan(MveMixin, AbstractGraphModel):
         #       held. Kept long by default: the term is active from the first step, so the ramp is
         #       what stops it from dominating before the model can predict anything at all.
         self.rdt_ramp = rdt_ramp
+        # :attr fidelity_subset_factor:
+        #       Weight of the subset fidelity term. 0, the default, switches it off and leaves
+        #       training exactly as before. Defined for regression with a negative and a positive
+        #       channel and for classification with one channel per class.
+        #
+        #       The fidelity term checks the direction of a channel as a whole: switch the positive
+        #       channel off and the prediction has to fall. Every other explanation term judges a
+        #       channel by the side of the reference the whole graph is on. Nothing says what a
+        #       single node does, and a channel can pass the whole-channel test while a part of it
+        #       pulls the other way - measured on AqSolDB, switching off a single node of the
+        #       positive channel RAISED the prediction for a third of the nodes marked in it. Those
+        #       are nodes the prediction depends on (which is why the RDT term keeps them in the
+        #       mask) that sit in the channel of their graph's side rather than of their own effect.
+        #
+        #       This term applies the fidelity test to random parts of a channel. For every graph
+        #       one channel is drawn, a random subset of the nodes is switched off in that channel's
+        #       pooling (node_mask, the same mechanism as the leave-one-out deviation), and the
+        #       prediction has to move against the channel's direction: down when part of the
+        #       positive channel is removed, up when part of the negative one is. For classification
+        #       the fidelity of the removed part is the fall of the predicted PROBABILITY of the
+        #       channel's class, not of its raw output. The raw output is the wrong quantity there:
+        #       with the evidential loss a strongly negative output carries no evidence, the
+        #       prediction ignores how it moves, and a test on raw outputs can be met for free by
+        #       pushing a class into that range - measured on mutagenicity, the non-mutagenic output
+        #       went to -8 within two epochs and every molecule was predicted mutagenic from then on.
+        #       The loss is the mean of relu(-fidelity). A node whose term in a channel acts against
+        #       that channel is thereby pushed out of it, or the model changes so that the term acts
+        #       with it.
+        #
+        #       Meant to be combined with a lowered off_channel_factor, so that a node pushed out of
+        #       the channel of its graph's side may be shown in the other one.
+        self.fidelity_subset_factor = fidelity_subset_factor
+        # :attr fidelity_subset_fraction:
+        #       Probability with which a node is part of the subset that the subset fidelity term
+        #       switches off. One node per graph is always included, so small graphs are tested too.
+        #       Small values test nodes almost one at a time, which is what locates a single node
+        #       pulling the wrong way; at 1.0 the term reduces to the whole-channel test.
+        self.fidelity_subset_fraction = fidelity_subset_fraction
+        # :attr off_channel_factor:
+        #       Weight of the off-channel exclusivity term of the difference-margin objective, the
+        #       term that pushes the pooled importance of the channel opposite to the graph's side
+        #       (regression) or of the wrong classes (classification) to zero. 1, the default, is
+        #       the behaviour of 1.6.0. Lowering it permits mass in the second channel; without
+        #       another term that assigns nodes to channels (see fidelity_subset_factor) this has
+        #       collapsed in earlier attempts, because it is also what holds background at the floor.
+        self.off_channel_factor = off_channel_factor
         # :attr leave_one_out_fix:
         #       The leave-one-out fidelity computation masks a channel and re-runs the forward pass.
         #       Under 'shared' normalization the mask is applied BEFORE the maximum is taken, so
@@ -560,6 +655,11 @@ class Megan(MveMixin, AbstractGraphModel):
             'regression_reference':     regression_reference,
             'regression_margin':        regression_margin,
             'regression_split':         regression_split,
+            'graph_attr_dim':           graph_attr_dim,
+            'graph_attr_mode':          graph_attr_mode,
+            # The baseline itself is not a hyperparameter: it is stored as files inside the checkpoint (see
+            # AbstractGraphModel.save), and this marker only records that there has to be one.
+            'baseline':                 'embedded' if self.baseline is not None else None,
             'label_smoothing':          label_smoothing,
             'class_weights':            class_weights,
             'output_norm':              output_norm,
@@ -568,6 +668,7 @@ class Megan(MveMixin, AbstractGraphModel):
             # back with the defaults and quietly behave like the original.
             'explanation_objective':    explanation_objective,
             'difference_margin_scale':  difference_margin_scale,
+            'difference_margin_class_weights': difference_margin_class_weights,
             'spread_factor':            spread_factor,
             'polar_factor':             polar_factor,
             'rdt_factor':               rdt_factor,
@@ -576,6 +677,9 @@ class Megan(MveMixin, AbstractGraphModel):
             'rdt_use_raw':              rdt_use_raw,
             'rdt_warmup':               rdt_warmup,
             'rdt_ramp':                 rdt_ramp,
+            'fidelity_subset_factor':   fidelity_subset_factor,
+            'fidelity_subset_fraction': fidelity_subset_fraction,
+            'off_channel_factor':       off_channel_factor,
             'leave_one_out_fix':        leave_one_out_fix,
         })
 
@@ -732,6 +836,8 @@ class Megan(MveMixin, AbstractGraphModel):
         
         self.dense_layers = nn.ModuleList()
         prev_features = self.embedding_dim * num_channels
+        if graph_attr_dim > 0 and graph_attr_mode == 'concat':
+            prev_features += graph_attr_dim
         # self.lay_dense_norm = nn.BatchNorm1d(prev_features, momentum=bn_momentum)
         for c, num_features in enumerate(final_units, start=1):
             
@@ -754,7 +860,18 @@ class Megan(MveMixin, AbstractGraphModel):
         # as the main output of the model. For a classification task, for example, this is the number 
         # of possible classes.
         self.target_dim: int = final_units[-1]
-            
+
+        # The additive size path of graph_attr_mode 'offset'. Its last layer starts at zero, so the
+        # model begins as the original one and has to earn any use of the features.
+        if graph_attr_dim > 0 and graph_attr_mode == 'offset':
+            self.lay_graph_offset = nn.Sequential(
+                nn.Linear(graph_attr_dim, 32),
+                nn.SiLU(),
+                nn.Linear(32, final_units[-1]),
+            )
+            nn.init.zeros_(self.lay_graph_offset[-1].weight)
+            nn.init.zeros_(self.lay_graph_offset[-1].bias)
+
         self.lay_act = nn.SiLU()
         
         self.lay_mask_expansion = MaskExpansionLayer()
@@ -1133,7 +1250,16 @@ class Megan(MveMixin, AbstractGraphModel):
         graph_embedding = torch.stack(graph_embedding_channels, dim=-1)
         
         # output: (B, D * K)
-        output = torch.cat(graph_embedding_channels, dim=-1)
+        graph_attr = None
+        output_inputs = list(graph_embedding_channels)
+        if self.graph_attr_dim > 0:
+            graph_attr = getattr(data, 'graph_attr', None)
+            assert graph_attr is not None, (
+                'this model has graph_attr_dim > 0, so every graph needs "graph_attributes"')
+            graph_attr = graph_attr.to(node_input.dtype)
+            if self.graph_attr_mode == 'concat':
+                output_inputs.append(graph_attr)
+        output = torch.cat(output_inputs, dim=-1)
         
         # ~ final prediction network
         # At the end of the projection step, the result is a set of K D-dimensional graph embedding 
@@ -1150,7 +1276,11 @@ class Megan(MveMixin, AbstractGraphModel):
             
         # output: (B, O)
         output = self.dense_layers[-1](output)
-        
+
+        # The purely additive size path of graph_attr_mode 'offset'.
+        if graph_attr is not None and self.graph_attr_mode == 'offset':
+            output = output + self.lay_graph_offset(graph_attr)
+
         # We basically want to use the regression reference as a preset for the output 
         # bias of the prediction.
         if self.prediction_mode == 'regression':
@@ -1178,10 +1308,83 @@ class Megan(MveMixin, AbstractGraphModel):
             'edge_importance_norm': edge_importance_norm,
         }
         
+        # With a baseline the output above is the residual. The prediction for the property itself is the sum.
+        if self.baseline is not None:
+            baseline_value = getattr(data, 'baseline', None)
+            if baseline_value is not None:
+                baseline_value = baseline_value.view(-1, self.out_dim).to(output.dtype)
+                info['graph_baseline'] = baseline_value
+                info['graph_total'] = output + baseline_value
+        
         if hasattr(self, 'after_forward'):
             info = self.after_forward(data, info)
         
         return info
+
+    # == global baseline ==
+
+    @staticmethod
+    def _checked_baseline(baseline: t.Any, prediction_mode: str, out_dim: int) -> GlobalBaseline:
+        if isinstance(baseline, str):
+            raise BaselineError(
+                'this model was saved with a global baseline, but the baseline files were not found. Load the '
+                'checkpoint with Megan.load(path), which reads them from the file. A checkpoint is written with '
+                'its baseline by model.save(path), not by torch.save.'
+            )
+        if not isinstance(baseline, GlobalBaseline):
+            raise BaselineError(f'baseline has to be a GlobalBaseline, got {type(baseline).__name__}')
+        if not baseline.is_fitted:
+            raise BaselineError('the baseline has to be fitted before it can be given to a model, call baseline.fit()')
+        if prediction_mode != 'regression':
+            raise BaselineError('a global baseline is only supported for regression models')
+        if out_dim != 1:
+            raise BaselineError(f'a global baseline predicts a single target, but the model has {out_dim} outputs')
+        return baseline
+
+    def _targets(self, data: Data) -> torch.Tensor:
+        """
+        The targets that the network is trained on, shape (B, O): the labels ``data.y``, minus the baseline
+        prediction ``data.baseline`` if the model has a baseline.
+        """
+        targets = data.y.view(-1, self.out_dim)
+        if self.baseline is None:
+            return targets
+
+        baseline_value = getattr(data, 'baseline', None)
+        if baseline_value is None:
+            raise BaselineError(
+                'this model has a global baseline, so every batch needs the baseline prediction as '
+                '"baseline". Build the data with data_list_from_graphs(graphs, baseline=model.baseline).'
+            )
+        return targets - baseline_value.view(-1, self.out_dim).to(targets.dtype)
+
+    def forward_graphs(self, graphs: List[tv.GraphDict], batch_size: int = 256) -> List[dict]:
+        """
+        See ``AbstractGraphModel.forward_graphs``. For a model with a global baseline, ``graph_output`` of each
+        result is the total prediction of the property, and ``graph_baseline`` and ``graph_residual`` hold its
+        two parts. The node and edge importances explain ``graph_residual``.
+        """
+        results = super().forward_graphs(graphs, batch_size=batch_size)
+        if self.baseline is not None:
+            for result in results:
+                result['graph_residual'] = result['graph_output']
+                result['graph_output'] = result.pop('graph_total')
+        return results
+
+    def predict_graphs(self,
+                       graphs: List[tv.GraphDict],
+                       batch_size: int = AbstractGraphModel.BATCH_SIZE,
+                       residual: bool = False,
+                       ) -> np.ndarray:
+        """
+        See ``AbstractGraphModel.predict_graphs``.
+
+        :param residual: For a model with a global baseline: return only the part that the network learned
+            instead of the total prediction. A model without baseline returns the same in both cases.
+        """
+        results = self.forward_graphs(graphs, batch_size=batch_size)
+        key = 'graph_residual' if (residual and self.baseline is not None) else 'graph_output'
+        return np.stack([result[key] for result in results], axis=0)
         
     def _regression_split_value(self, out_true: torch.Tensor) -> torch.Tensor:
         """
@@ -1197,7 +1400,7 @@ class Megan(MveMixin, AbstractGraphModel):
         batch_size = np.max(data.batch.cpu().numpy()) + 1
         
         # out_pred: (B, O)
-        out_true = data.y.view(-1, self.out_dim)
+        out_true = self._targets(data)
         
         # 07.08.24
         # ~ updating running mean
@@ -1521,6 +1724,21 @@ class Megan(MveMixin, AbstractGraphModel):
             batch_size=batch_size,
         )
 
+        # ~ subset fidelity loss
+        # The fidelity test applied to random parts of a channel instead of the whole channel. See
+        # the fidelity_subset_factor attribute.
+        loss_fid_subset = torch.tensor(0.0, device=data.y.device)
+        if self.fidelity_subset_factor != 0:
+            loss_fid_subset = self.training_fidelity_subset(data=data, info=info)
+
+        self.log(
+            'loss_fid_subset', loss_fid_subset.detach().cpu(),
+            prog_bar=False,
+            on_epoch=True,
+            on_step=False,
+            batch_size=batch_size,
+        )
+
         # ~ adding the various loss terms
         # In this section we are simply accumulating the overall loss term as a combination of all the individual loss
         # terms that were previously constructed.
@@ -1545,6 +1763,8 @@ class Megan(MveMixin, AbstractGraphModel):
             + self.uniformity_factor * loss_unif
             # fidelity loss to encourage positive fidelity values
             + self.fidelity_factor * loss_fid
+            # fidelity of random parts of a channel, so that no part pulls against its channel
+            + self.fidelity_subset_factor * loss_fid_subset
         )
 
         # Populate batch_metrics for external callbacks (detach + cpu to avoid GPU memory leaks)
@@ -1606,7 +1826,7 @@ class Megan(MveMixin, AbstractGraphModel):
         out_pred = info['graph_output']
         
         # out_pred: (B, O)
-        out_true = data.y.view(-1, self.out_dim)
+        out_true = self._targets(data)
         
         # In the classification case the model outputs the classification LOGITS and it has to 
         # stay like that, but for the loss calculation we need the class proabilities which is 
@@ -1823,6 +2043,85 @@ class Megan(MveMixin, AbstractGraphModel):
 
         return loss_cont
     
+    def class_probabilities(self, output: torch.Tensor) -> torch.Tensor:
+        """
+        The class probabilities the model predicts from its raw classification ``output`` of shape
+        (B, C), in the sense of its own prediction loss: the mean of the Dirichlet distribution for
+        the evidential loss (alpha = softplus(output) + 1), independent sigmoids for 'bce', and a
+        softmax otherwise.
+
+        :param output: The raw output of the final layer.
+
+        :returns: A tensor of shape (B, C).
+        """
+        if isinstance(self.loss_pred, EvidentialLoss):
+            alpha = F.softplus(output) + 1.0
+            return alpha / alpha.sum(dim=-1, keepdim=True)
+        if self.prediction_mode == 'bce':
+            return torch.sigmoid(output)
+        return torch.softmax(output, dim=-1)
+
+    def training_fidelity_subset(self,
+                                 data: Data,
+                                 info: dict,
+                                 ) -> torch.Tensor:
+        """
+        Subset fidelity loss, see the ``fidelity_subset_factor`` attribute.
+
+        For every graph of the batch one channel is drawn at random and a random subset of the
+        graph's nodes (each with probability ``fidelity_subset_fraction``, at least one) is switched
+        off in that channel's pooling through ``node_mask``. With f the output of the unchanged
+        forward pass and f_part the output with the subset switched off, the fidelity of the part is
+
+        - regression (channel 0 negative, channel 1 positive): f - f_part for the positive channel
+          and f_part - f for the negative one,
+        - classification (one channel per class): the fall of the predicted probability of the
+          channel's class (``class_probabilities``), so that the test is about what the prediction
+          uses and cannot be met in a range of the raw outputs that the prediction ignores.
+
+        It is positive when the removed part was acting in its channel's direction. The loss is the
+        mean of relu(-fidelity) over the graphs.
+
+        :param data: The batch of the current training step.
+        :param info: The result of the forward pass on that batch.
+
+        :returns: The scalar loss.
+        """
+        regression = self.prediction_mode == 'regression'
+        assert not regression or self.num_channels == 2, (
+            'for regression the subset fidelity term needs a negative and a positive channel'
+        )
+        num_nodes = data.x.shape[0]
+        num_graphs = int(data.batch.max().item()) + 1
+        device = data.x.device
+
+        # the subset: every node with probability fidelity_subset_fraction, plus one node per graph
+        draw = torch.rand(num_nodes, device=device)
+        lowest = scatter(draw, data.batch, dim=0, reduce='min', dim_size=num_graphs)
+        selected = (draw < self.fidelity_subset_fraction) | (draw <= lowest[data.batch])
+        # the channel in which the subset of a graph is switched off
+        channel = torch.randint(0, self.num_channels, (num_graphs, ), device=device)
+
+        mask_out = torch.ones_like(info['node_importance'], dtype=torch.float32)
+        mask_out[selected, channel[data.batch][selected]] = 0.0
+
+        out_part = self.forward(data, node_mask=mask_out)['graph_output']
+        if regression:
+            # deviation: (B, ) - how much the removed part contributed to the prediction
+            deviation = (info['graph_output'] - out_part).view(num_graphs, -1)[:, 0]
+            fidelity = torch.where(channel == 1, deviation, -deviation)
+        else:
+            assert out_part.shape[-1] == self.num_channels, (
+                'for classification the subset fidelity term needs one channel per class'
+            )
+            # deviation: (B, C) - how much the removed part contributed to each class probability
+            deviation = (
+                self.class_probabilities(info['graph_output']) - self.class_probabilities(out_part)
+            ).view(num_graphs, -1)
+            fidelity = deviation.gather(1, channel.view(-1, 1)).squeeze(1)
+
+        return torch.mean(F.relu(-fidelity))
+
     def training_fidelity(self,
                           data: Data,
                           info: dict,
@@ -1975,7 +2274,7 @@ class Megan(MveMixin, AbstractGraphModel):
         # out_pred: (B, O)
         out_pred = info['graph_output']
         # out_pred: (B, O)
-        out_true = data.y.view(out_pred.shape)
+        out_true = self._targets(data).view(out_pred.shape)
         
         if self.importance_mode == 'regression':
             
@@ -2076,7 +2375,7 @@ class Megan(MveMixin, AbstractGraphModel):
                     loss_expl += loss_diff[sample_mask].mean()
                 else:
                     loss_expl += loss_diff.mean()
-                loss_expl += loss_off
+                loss_expl += self.off_channel_factor * loss_off
 
             values_pred_ = info['edge_importance']
             values_true_ = values_true[data.batch[data.edge_index[0]]]
@@ -2127,6 +2426,14 @@ class Megan(MveMixin, AbstractGraphModel):
                 n_off = competitors.max(dim=-1).values
 
                 loss_diff = F.softplus(self.difference_margin_scale - (n_on - n_off))
+                # Optional weight per true class, see difference_margin_class_weights: 0 removes
+                # the demand for a class that has nothing to point at.
+                if self.difference_margin_class_weights is not None:
+                    class_weights = torch.as_tensor(
+                        self.difference_margin_class_weights,
+                        dtype=loss_diff.dtype, device=loss_diff.device,
+                    )
+                    loss_diff = loss_diff * class_weights[on_idx]
 
                 # The off-channel exclusivity term is kept, as in the regression form. It is the
                 # only thing holding background at the floor, and every reformulation that weakened
@@ -2149,7 +2456,7 @@ class Megan(MveMixin, AbstractGraphModel):
                 self.log('margin_met', margin_met,
                          prog_bar=False, on_epoch=True, on_step=False)
 
-                loss_expl = loss_diff.mean() + loss_off
+                loss_expl = loss_diff.mean() + self.off_channel_factor * loss_off
                         
         return loss_expl
     
@@ -2216,6 +2523,10 @@ class Megan(MveMixin, AbstractGraphModel):
     
         # out_true: (num_graphs, num_channels)
         out_true = values_true
+        # With a global baseline the labels are the total values, but the explanation channels (and the loss
+        # that trains them) refer to the residual.
+        if len(results) > 0 and 'graph_baseline' in results[0]:
+            out_true = out_true - np.stack([result['graph_baseline'] for result in results]).reshape(out_true.shape)
         
         if self.importance_mode == 'regression':
             
@@ -2366,6 +2677,9 @@ class MeganEnsemble(AbstractGraphModel, UncertaintyEstimatorMixin):
         
         # All the models in the ensemble must have the same prediction mode (regression / classification)
         # otherwise it doesn't make sense to form an ensemble.
+        if any(getattr(model, 'baseline', None) is not None for model in models):
+            raise NotImplementedError('a MeganEnsemble of models with a global baseline is not supported yet')
+
         prediction_modes = set([model.prediction_mode for model in models])
         assert len(prediction_modes) == 1, 'All models in the ensemble must have the same prediction mode!'
         self.prediction_mode = prediction_modes.pop()
