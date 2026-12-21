@@ -206,11 +206,23 @@ def export_megan_onnx(model,
         ``megan.js``, the JavaScript runtime that implements it, is copied alongside.
     :param opset: ONNX opset. Must be at least 18.
 
-    :raises ExportError: on an unsupported model, unusable example graphs, or a
-        processing whose feature widths do not match the model's.
+    :raises ExportError: on an unsupported model (a model with a global baseline, an
+        ensemble), unusable example graphs, or a processing whose feature widths do not
+        match the model's.
 
     :returns: a dict of the paths written, keyed by role.
     """
+    # Checked first, and before the dependencies, so that the reason is the same wherever
+    # the export is attempted (this function, Megan.export_onnx, "megan export", a training run).
+    if getattr(model, 'baseline', None) is not None:
+        raise ExportError(
+            'A model with a global baseline cannot be exported. The ONNX graph is the trained '
+            'network, which predicts only the residual y - baseline(x); the baseline is added '
+            'outside of it, in Megan.forward_graphs. The exported model would return wrong '
+            'values without any error. Train without a baseline (BASELINE = None) to get an '
+            'export.'
+        )
+
     _require_export_dependencies()
 
     if opset < DEFAULT_OPSET:

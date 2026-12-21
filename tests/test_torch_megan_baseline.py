@@ -328,3 +328,35 @@ class TestDiagnosticReport:
         with open(tmp_path / 'report.json') as file:
             assert json.load(file)['baseline']['warnings']
         assert (tmp_path / 'scorecard.png').exists()
+
+
+class TestOnnxExport:
+    """
+    The ONNX graph is the trained network, which predicts only the residual: the baseline is added outside of it. An
+    export would therefore return wrong values without any error, so it has to be refused. These tests do not need the
+    ``export`` extra, the check comes before the dependencies.
+    """
+
+    def test_the_export_refuses_a_model_with_a_baseline(self, tmp_path):
+        from graph_attention_student.torch.export.onnx_export import ExportError, export_megan_onnx
+        graphs = size_dependent_graphs(20)
+        model = build_model(fitted_baseline(graphs))
+        with pytest.raises(ExportError, match='global baseline'):
+            export_megan_onnx(model, str(tmp_path), graphs[:3])
+        assert list(tmp_path.iterdir()) == []
+
+    def test_the_method_refuses_it_too(self, tmp_path):
+        from graph_attention_student.torch.export.onnx_export import ExportError
+        graphs = size_dependent_graphs(20)
+        model = build_model(fitted_baseline(graphs))
+        with pytest.raises(ExportError, match='BASELINE = None'):
+            model.export_onnx(str(tmp_path), graphs[:3])
+
+    def test_a_model_without_a_baseline_is_not_refused_for_that_reason(self, tmp_path):
+        from graph_attention_student.torch.export.onnx_export import ExportError, export_megan_onnx
+        model = build_model()
+        # No example graphs: refused either for the missing graphs or, without the export extra, for the missing
+        # dependency. Never because of a baseline.
+        with pytest.raises(ExportError) as info:
+            export_megan_onnx(model, str(tmp_path), [])
+        assert 'baseline' not in str(info.value)

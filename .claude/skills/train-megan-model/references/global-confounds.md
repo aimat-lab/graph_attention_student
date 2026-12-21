@@ -135,11 +135,13 @@ its baseline. Also in the archive: `baseline.zip` and `baseline_fit.json`.
 - **Single-target regression only.** No classification, no several targets, no `MeganEnsemble`.
   If a user raises a confound for a classification dataset, say in one sentence that baselines do not
   support it yet.
-- **No ONNX export.** The export code does not know about baselines, and the network alone predicts only
-  the residual. Set `EXPORT_ONNX = False` and tell the user that no browser model comes out of a
-  baseline run. If they need the browser export, ask whether to train without the baseline instead.
-  Never ship an export of a baseline model.
-- **Requires `visual_graph_datasets >= 0.18`**, which may not be on PyPI yet. Check with
+- **No ONNX export.** The ONNX graph is the network alone, which predicts only the residual, so
+  `export_megan_onnx` (also `Megan.export_onnx` and `megan export`) refuses a model with a baseline with
+  an `ExportError`, and a training run with a `BASELINE` skips the export and logs why. Still set
+  `EXPORT_ONNX = False` so that the experiment file says it, and tell the user that no browser model
+  comes out of a baseline run. If they need the browser export, ask whether to train without the baseline
+  instead.
+- **Requires `visual_graph_datasets >= 0.18`** (on PyPI since 2026-12-21; `uv pip install -U visual_graph_datasets`). Check with
   `python -c "from visual_graph_datasets.processing.molecules import MoleculeProcessing as P; print(len(P().list_global_properties()))"`;
   an `AttributeError` means the installed version is too old.
 - The baseline stores the *names* of the properties and the import path of the Processing class, so

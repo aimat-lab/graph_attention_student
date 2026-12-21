@@ -118,7 +118,8 @@ LABEL_SMOOTHING: float = 0.0
 # regressor predicts the target from a few named global properties of the molecule, MEGAN is trained
 # on what it leaves over, and the explanation channels mean "below / above what those properties
 # predict" (name them that way in CHANNEL_INFOS). Needs visual_graph_datasets >= 0.18. A baseline model
-# has NO ONNX export: set EXPORT_ONNX = False below.
+# has NO ONNX export (the exporter refuses it, and a run with a BASELINE skips it): set
+# EXPORT_ONNX = False below so that the file says so.
 # :param BASELINE: None trains on the property itself. Otherwise a dict with "properties" (names from
 #   processing.list_global_properties(); scripts/screen_confounds.py prints a suggestion), "regressor"
 #   (an import path) and optionally "regressor_kwargs", "scale", "std_ratio_warn".
@@ -176,7 +177,7 @@ PORTABLE_FEATURES: bool = True
 #   the manifest, featurization contract and fixtures a consumer needs), ready for a browser or
 #   any non-Python consumer. Needs the "export" extra; without it the run still finishes and logs
 #   a warning. See ONNX_EXPORT.md in the repository root. Set False when BASELINE is used: the export
-#   does not know about baselines (the network alone predicts only the residual).
+#   refuses a model with a baseline (the network alone predicts only the residual).
 EXPORT_ONNX: bool = True
 
 

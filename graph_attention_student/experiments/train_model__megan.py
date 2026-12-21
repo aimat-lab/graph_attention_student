@@ -1405,6 +1405,12 @@ def export_onnx(e: Experiment,
     if not e.EXPORT_ONNX:
         return
 
+    # export_megan_onnx refuses such a model as well; skipping here says why without a failure warning.
+    if e.BASELINE is not None:
+        e.log('skipping the ONNX export: a model with a global baseline cannot be exported, because '
+              'the exported network would predict only the residual. Set BASELINE = None to get an export.')
+        return
+
     from graph_attention_student.torch.export.onnx_export import export_megan_onnx
 
     # Up to eight test molecules spread over the size range, so the trace sees differently
