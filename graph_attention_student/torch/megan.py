@@ -234,6 +234,7 @@ class Megan(MveMixin, AbstractGraphModel):
                  importance_target: t.Literal['node', 'edge'] = 'node',
                  regression_reference: float = 0.0,
                  regression_margin: float = 0.0,
+                 regression_split: t.Optional[float] = None,
                  sparsity_factor: float = 0.0,
                  # ~ explanation loss redesign
                  # These defaults reproduce the original behaviour, so an experiment that does not
@@ -320,6 +321,18 @@ class Megan(MveMixin, AbstractGraphModel):
         self.importance_offset = importance_offset
         self.importance_target = importance_target
         self.regression_margin = regression_margin
+        # :attr regression_split:
+        #       Where regression targets are split into the negative (channel 0) and positive
+        #       (channel 1) explanation channel. None (the default, original behaviour) splits each
+        #       batch at its own mean, so evidence is judged relative to the average sample: a
+        #       substructure that raises the target, but less than average, lands in the negative
+        #       channel. A float fixes the split at that value instead, e.g. 0 when 0 means "no
+        #       effect", and also fixes the regression reference (the output bias that remains when
+        #       every channel is ablated) at that value instead of the running mean. With a noisy
+        #       target, combine it with regression_margin: samples within that band around the split
+        #       are treated as having no evidence, and the difference_margin objective then pushes
+        #       both of their channels towards zero.
+        self.regression_split = regression_split
         self.sparsity_factor = sparsity_factor
         # :attr explanation_objective:
         #       'pooled_bce' is the original: drive a per-channel SUM of importances to a constant
@@ -547,6 +560,7 @@ class Megan(MveMixin, AbstractGraphModel):
             'prediction_mode':          prediction_mode,
             'regression_reference':     regression_reference,
             'regression_margin':        regression_margin,
+            'regression_split':         regression_split,
             'label_smoothing':          label_smoothing,
             'class_weights':            class_weights,
             'output_norm':              output_norm,
@@ -1140,6 +1154,15 @@ class Megan(MveMixin, AbstractGraphModel):
         
         return info
         
+    def _regression_split_value(self, out_true: torch.Tensor) -> torch.Tensor:
+        """
+        The value at which regression targets are split into the negative and positive
+        explanation channel: the batch mean by default, or the fixed ``regression_split``.
+        """
+        if self.regression_split is None:
+            return out_true.mean()
+        return torch.tensor(float(self.regression_split), dtype=out_true.dtype, device=out_true.device)
+
     def training_step(self, data: Data, batch_idx):
         
         batch_size = np.max(data.batch.cpu().numpy()) + 1
@@ -1166,7 +1189,10 @@ class Megan(MveMixin, AbstractGraphModel):
             self.n_samples += batch_size_
             self.running_mean += (batch_mean - self.running_mean) * (batch_size_ / self.n_samples)
             
-            self.regression_reference.data.copy_(self.running_mean)
+            if self.regression_split is None:
+                self.regression_reference.data.copy_(self.running_mean)
+            else:
+                self.regression_reference.data.fill_(float(self.regression_split))
         
         # Conforming to the AbstractGraphModel, the "forward" method that is being invoked here 
         # returns a dictionary structure, whose values are torch tensor object that are somehow 
@@ -1933,7 +1959,7 @@ class Megan(MveMixin, AbstractGraphModel):
             
             if self.regression_margin > 0:
                 # With margin: exclude ambiguous samples near the mean from the loss
-                regression_mean = out_true.mean()
+                regression_mean = self._regression_split_value(out_true)
                 regression_std = out_true.std()
                 regression_lo = regression_mean - self.regression_margin * regression_std
                 regression_hi = regression_mean + self.regression_margin * regression_std
@@ -1947,7 +1973,7 @@ class Megan(MveMixin, AbstractGraphModel):
                 sample_mask = ((out_true <= regression_lo) | (out_true > regression_hi)).any(dim=1)
             else:
                 # No margin: clean partition at the mean
-                regression_mean = out_true.mean()
+                regression_mean = self._regression_split_value(out_true)
                 # Also needed by the difference-margin objective, which scales its margin by the
                 # target's spread and must not depend on whether a sample margin was configured.
                 regression_std = out_true.std()
@@ -2003,6 +2029,11 @@ class Megan(MveMixin, AbstractGraphModel):
                 # It is the only thing holding background at the floor, and every reformulation the
                 # review looked at that weakened or replaced it collapsed.
                 off_pred = torch.where(on_is_positive > 0.5, values_pred[:, 0], values_pred[:, 1])
+                if self.regression_split is not None and sample_mask is not None and (~sample_mask).any():
+                    # Fixed split with a dead band: a sample inside the band carries no evidence
+                    # either way, so its on-channel is held at the floor as well.
+                    on_pred = torch.where(on_is_positive > 0.5, values_pred[:, 1], values_pred[:, 0])
+                    off_pred = torch.cat([off_pred, on_pred[~sample_mask]])
                 loss_off = F.binary_cross_entropy(
                     off_pred, torch.zeros_like(off_pred)
                 )
@@ -2166,7 +2197,7 @@ class Megan(MveMixin, AbstractGraphModel):
             # So here we construct the "true" labels simply as a binary decision problem of samples being either 
             # "positive" or "negative".
             
-            regression_mean = np.mean(out_true)
+            regression_mean = np.mean(out_true) if self.regression_split is None else float(self.regression_split)
 
             out_true = np.concatenate([
                 out_true <= regression_mean,
@@ -2205,7 +2236,7 @@ class Megan(MveMixin, AbstractGraphModel):
     
     def leave_one_out_deviations(self,
                                  graphs: t.List[tv.GraphDict],
-                                 batch_size: int = 10_000,
+                                 batch_size: int = 256,
                                  ) -> np.ndarray:
         """
         Given a list of graph dict representations ``graphs``, this method will construct the 
@@ -2222,6 +2253,13 @@ class Megan(MveMixin, AbstractGraphModel):
         
         :returns: numpy array of shape (B, O, K)
         """
+        # BATCH SIZE.  This default used to be 10_000 -- larger than most test splits, so
+        # the loop below ran exactly once over a single batch holding the entire input and
+        # the "chunking" was chunking in name only.  It bites harder here than for a plain
+        # forward pass because every batch is pushed through the network num_channels + 1
+        # times, so the peak is multiplied.  A 10_000-graph test split (a 100k pool at
+        # NUM_TEST=0.1) got the process SIGKILLed with no traceback.  The result array is
+        # (B, O, K) either way, so a bounded batch changes nothing but the peak.
         result = np.zeros((len(graphs), self.out_dim, self.num_channels,))
         loader = self._loader_from_graphs(graphs, batch_size=batch_size)
         
