@@ -36,6 +36,18 @@ Everything is in the archive folder
 5. **Caveats & how to use** — dataset size/coverage, domains of applicability, and that
    explanations are model attributions (correlational), not ground-truth causal mechanisms.
 
+## If a global baseline was used
+
+Add to the report, and keep it factual (details: global-confounds.md):
+- **What was taken out**: the global properties, the regressor, and how much they explain alone
+  (`baseline.on_eval_graphs.r2` in `report_test.json`). Report the **total** R2 and the **residual**
+  R2 side by side; the residual one is what the network learned.
+- **What the channels mean now**: below / above what those global properties predict, not below /
+  above the average molecule. Explanations are about local effects *beyond* the global part.
+- **What it is not**: there is no browser (ONNX) export of a baseline model, and no comparison with a
+  plain run, so do not write that the baseline improved the explanations unless the user ran that
+  comparison.
+
 ## Presentation
 - Match the requested format. If none specified, a concise markdown summary with a couple of
   embedded images is a good default; a shareable HTML/PDF artifact is appropriate when the user

@@ -73,6 +73,27 @@ Per channel: `mean_importance`, `frac_nodes_active`, `frac_graphs_empty`, `frac_
 - **`fidelity.png`** — leave-one-out deviation histograms per (channel × target); the sign check
   in distribution form.
 
+## With a global baseline
+
+If the run used `BASELINE`, the report changes in four places (background: global-confounds.md):
+
+- `axes.prediction` keeps `r2` / `mae` / `rmse` for the **total** (the property itself), adds a
+  `residual` block with the same three numbers, and sets `judged_on: "residual"`. **The verdict is
+  taken on `residual.r2`** (WARN below 0.3): a model can have a total R2 of 0.9 and have learned
+  nothing beyond what the baseline already explains.
+- A new top-level **`baseline`** block: `properties`, `regressor`, `fit_report` (train / val R2 and
+  residual std of the baseline, `std_ratio`, `warnings`) and `on_eval_graphs`, with `r2` (what the
+  baseline alone explains on the evaluated graphs) and `residual_share_of_variance` (= 1 − that R2:
+  what is left for the network). `warnings` non-empty means the baseline probably overfits.
+- The leave-one-out deviations behind `fidelity_sign` / `fidelity_magnitude` and the explanations
+  behind `explanation_accuracy` and `coverage` all refer to the **residual**, and the magnitude is
+  measured against the spread of the residual, not of the property.
+- `scorecard.png` shows the baseline line, with the R2 of the baseline alone, the total and the
+  residual, and any fit warnings.
+
+The channels then read "below / above what the global properties predict". Residual R2 low with
+`residual_share_of_variance` small usually means the baseline took too much: try a shorter property set.
+
 ## Quick verdict → action
 | overall | meaning | action |
 |---------|---------|--------|

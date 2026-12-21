@@ -97,6 +97,20 @@ Detect it in step 1 by checking class counts. Remedies (parameters exist in the 
 - **`LABEL_SMOOTHING` (e.g. 0.05–0.1)** — reduces overconfidence, helps generalization.
 - **`OUTPUT_NORM`** — caps logit magnitude to further curb overconfidence.
 
+## Training with a global baseline (`BASELINE`)
+
+The settings, the reasoning and the limits are in **global-confounds.md**; this is the failure map.
+A baseline run uses the redesigned explanation objective, so `IMPORTANCE_OFFSET` is no longer the first lever.
+
+| Symptom | First response |
+|---|---|
+| `explanation_accuracy` / `coverage` poor | sweep `DIFFERENCE_MARGIN_SCALE` over 1, 2, 4; read `margin_met` (last value in `.../debug/logs/version_0/metrics.csv`): near 1.0 the margin is slack, near 0 unreachable |
+| masks shrink or vanish | check `RDT_FACTOR` is still `1.0`; on QM9 lowering it to 0.3 / 0.1 / 0 shrank the atoms marked from 98% to 86 / 53 / 39% |
+| masks collapse to nothing | lower `POLAR_FACTOR` (the mutagenicity configuration needed 0.1; at 0.3 whole masks collapsed) |
+| residual R2 low (prediction WARN), `residual_share_of_variance` small | the baseline took too much: use a shorter property set |
+| residual R2 low, `residual_share_of_variance` large | the leftover may be mostly noise; check the data, train longer |
+| `baseline.warnings` / `! the baseline probably overfits` | more regularised regressor (ridge instead of MLP, or a larger MLP `alpha`) |
+
 ## Knob quick-reference
 | Knob | Effect | Typical range |
 |------|--------|---------------|
