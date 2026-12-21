@@ -49,12 +49,14 @@ from graph_attention_student.visualization import plot_embeddings_3d
 from graph_attention_student.visualization import plot_embeddings_2d
 from graph_attention_student.visualization import plot_leave_one_out_analysis
 from graph_attention_student.torch.evaluation import generate_diagnostic_report
+from graph_attention_student.torch.baseline import fit_baseline_from_spec
 from graph_attention_student.torch.data import data_list_from_graphs
 from graph_attention_student.torch.model import AbstractGraphModel
 from graph_attention_student.torch.megan import Megan
 from graph_attention_student.torch.megan import MveCallback
 from graph_attention_student.torch.utils import SwaCallback
 from graph_attention_student.torch.utils import ContrastiveSchedulerCallback
+from graph_attention_student.torch.callbacks import MeganTrainingMetricsCallback
 from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
 import seaborn as sns
 
@@ -204,7 +206,11 @@ MVE_WARMUP_EPOCHS: int = 50
 
 # :param DO_CLUSTERING:
 #       Whether to perform clustering analysis.
-DO_CLUSTERING: bool = True
+#       Default OFF.  The end-of-training concept clustering is expensive and is not what
+#       any current consumer of this experiment wants -- concept extraction is run
+#       separately, afterwards, by extract_circuit_concepts.py against the saved
+#       checkpoint.  Set True per-experiment if a run genuinely needs it inline.
+DO_CLUSTERING: bool = False
 # :param EXAMPLE_VALUES:
 #       Optional list of domain representations to plot as examples during training.
 EXAMPLE_VALUES: List[str] = []
@@ -246,6 +252,16 @@ USE_SWA: bool = False
 # :param SWA_EPOCHS:
 #       Number of final epochs for SWA averaging.
 SWA_EPOCHS: int = 10
+# :param BASELINE:
+#       Optionally the description of a global baseline: the part of the target that is predicted from named global
+#       properties of the molecule, such as its size or composition. If this is given, the baseline is fitted on the
+#       training molecules, the network is trained on the residual only, and the explanation channels show what a
+#       molecule has beyond that (channel 0: below what the global properties predict, channel 1: above). The model
+#       still predicts the property itself, and the checkpoint carries the baseline.
+#       A dict with the keys "properties" (names from processing.list_global_properties(), for molecules for example
+#       "heavy_atoms" or "crippen_logp"), "regressor" (an import path such as "sklearn.linear_model.Ridge"),
+#       optionally "regressor_kwargs", "scale" and "std_ratio_warn". The default None trains on the property itself.
+BASELINE: t.Optional[dict] = None
 
 
 __DEBUG__ = True
@@ -313,20 +329,38 @@ def train_model(e: Experiment,
     graphs_test = [index_data_map[i]['metadata']['graph'] for i in test_indices]
     graphs_val = [index_data_map[i]['metadata']['graph'] for i in val_indices]
 
+    # ~ global baseline
+    # The baseline is fitted on the training graphs only; the validation graphs just show whether it overfits.
+    baseline = None
+    if e.BASELINE is not None:
+        baseline = fit_baseline_from_spec(
+            spec=e.BASELINE,
+            processing=e.apply_hook('load_processing'),
+            graphs_train=graphs_train,
+            graphs_val=graphs_val,
+            log=e.log,
+        )
+        e.commit_json('baseline_fit.json', baseline.fit_report)
+        baseline.save(os.path.join(e.path, 'baseline.zip'))
+        # The graphs that the callbacks predict after every epoch carry their baseline value, so that it is not
+        # computed again each time.
+        graphs_val = baseline.attach(graphs_val)
+        graphs_test = baseline.attach(graphs_test)
+
     train_loader = DataLoader(
-        data_list_from_graphs(graphs_train),
+        data_list_from_graphs(graphs_train, baseline=baseline),
         batch_size=e.BATCH_SIZE,
         shuffle=True,
     )
     # Validate/monitor on the VALIDATION set (never the test set) so the test set stays
     # untouched until the final unbiased evaluation.
     val_loader = DataLoader(
-        data_list_from_graphs(graphs_val),
+        data_list_from_graphs(graphs_val, baseline=baseline),
         batch_size=e.BATCH_SIZE,
         shuffle=False,
     )
     test_loader = DataLoader(
-        data_list_from_graphs(graphs_test),
+        data_list_from_graphs(graphs_test, baseline=baseline),
         batch_size=e.BATCH_SIZE,
         shuffle=False,
     )
@@ -945,6 +979,45 @@ def train_model(e: Experiment,
         fidelity_factor=e.FIDELITY_FACTOR,
         regression_reference=e.REGRESSION_REFERENCE,
         regression_margin=e.REGRESSION_MARGIN,
+        # Optional graph-level input features (see Megan.graph_attr_dim). Looked up defensively like
+        # the knobs below: an experiment that defines none of these trains the original model.
+        graph_attr_dim=(e.GRAPH_ATTR_DIM
+                        if 'GRAPH_ATTR_DIM' in e.parameters else 0),
+        graph_attr_mode=(e.GRAPH_ATTR_MODE
+                         if 'GRAPH_ATTR_MODE' in e.parameters else 'concat'),
+        # The 1.6.0 explanation-objective redesign was wired into vgd_torch__megan.py only,
+        # so this CSV-based training path could not reach it: setting RDT_FACTOR in a
+        # sub-experiment here silently did nothing, because the value never reached the
+        # constructor.  Same defensive pattern as vgd_torch__megan.py -- every knob falls
+        # back to its off value, so any existing sub-experiment that defines none of them
+        # keeps running unchanged.  Experiment raises KeyError rather than AttributeError
+        # for an unknown parameter, so getattr with a default does not work here.
+        explanation_objective=(e.EXPLANATION_OBJECTIVE
+                               if 'EXPLANATION_OBJECTIVE' in e.parameters else 'pooled_bce'),
+        difference_margin_scale=(e.DIFFERENCE_MARGIN_SCALE
+                                 if 'DIFFERENCE_MARGIN_SCALE' in e.parameters else 1.0),
+        spread_factor=(e.SPREAD_FACTOR
+                       if 'SPREAD_FACTOR' in e.parameters else 0.0),
+        polar_factor=(e.POLAR_FACTOR
+                      if 'POLAR_FACTOR' in e.parameters else 0.0),
+        rdt_factor=(e.RDT_FACTOR
+                    if 'RDT_FACTOR' in e.parameters else 0.0),
+        rdt_use_raw=(e.RDT_USE_RAW
+                     if 'RDT_USE_RAW' in e.parameters else False),
+        rdt_mask_only=(e.RDT_MASK_ONLY
+                       if 'RDT_MASK_ONLY' in e.parameters else True),
+        rdt_samples=(e.RDT_SAMPLES
+                     if 'RDT_SAMPLES' in e.parameters else 1),
+        rdt_warmup=(e.RDT_WARMUP
+                    if 'RDT_WARMUP' in e.parameters else 0.0),
+        fidelity_subset_factor=(e.FIDELITY_SUBSET_FACTOR
+                                if 'FIDELITY_SUBSET_FACTOR' in e.parameters else 0.0),
+        fidelity_subset_fraction=(e.FIDELITY_SUBSET_FRACTION
+                                  if 'FIDELITY_SUBSET_FRACTION' in e.parameters else 0.15),
+        off_channel_factor=(e.OFF_CHANNEL_FACTOR
+                            if 'OFF_CHANNEL_FACTOR' in e.parameters else 1.0),
+        rdt_ramp=(e.RDT_RAMP
+                  if 'RDT_RAMP' in e.parameters else 0.3),
         prediction_mode=e.DATASET_TYPE,
         prediction_factor=e.PREDICTION_FACTOR,
         normalize_embedding=e.NORMALIZE_EMBEDDING,
@@ -961,6 +1034,7 @@ def train_model(e: Experiment,
         uniformity_t=getattr(e, 'UNIFORMITY_T', 2.0),
         learning_rate=e.LEARNING_RATE,
         lr_scheduler=e.LR_SCHEDULER,
+        baseline=baseline,
     )
 
     e.log(f'starting model training with {e.EPOCHS} epochs...')
@@ -969,6 +1043,20 @@ def train_model(e: Experiment,
     callbacks = [
         TrainingCallback(),
         RecordEmbeddingsCallback(),
+        # The 1.6.0 metrics grid was added to vgd_torch__megan.py only, so this CSV-based
+        # path tracked none of it.  Its rows are exactly the diagnostics the redesigned
+        # explanation objective needs to be readable during training rather than only in
+        # hindsight: Margin Satisfied (whether difference_margin_scale actually binds on
+        # THIS dataset -- the changelog is explicit that it does not transfer), Mask Scale
+        # (a mask can be structurally right and numerically collapsed at once), Empty Masks
+        # per channel, and Undecided Values (whether polarization is doing anything).
+        MeganTrainingMetricsCallback(
+            experiment=e,
+            val_graphs=graphs_val,
+            dataset_type=e.DATASET_TYPE,
+            num_channels=e.NUM_CHANNELS,
+            channel_infos=e.CHANNEL_INFOS,
+        ),
     ]
 
     if e.USE_SWA:
@@ -1080,7 +1168,13 @@ def evaluate_model(e: Experiment,
     # ~ explanation fidelity analysis
     e.log('calculating explanation fidelity...')
 
-    leave_one_out = model.leave_one_out_deviations(graphs_test)
+    # batch_size is NOT cosmetic here.  Its default is 10_000, so with a test split of
+    # 10_000 graphs (a 100k pool at NUM_TEST=0.1) this materialises the ENTIRE test set as
+    # one batch and runs num_channels+1 forward passes over it, which gets the process
+    # SIGKILLed with no traceback -- the failure looks like the run simply vanishing after
+    # "calculating explanation fidelity".  The function already chunks correctly, so a
+    # bounded batch gives bitwise-identical output for a fraction of the peak.
+    leave_one_out = model.leave_one_out_deviations(graphs_test, batch_size=512)
     fig = plot_leave_one_out_analysis(
         leave_one_out,
         num_channels=e.NUM_CHANNELS,
@@ -1309,6 +1403,12 @@ def export_onnx(e: Experiment,
     as a warning instead, and its reason recorded under "onnx/error".
     """
     if not e.EXPORT_ONNX:
+        return
+
+    # export_megan_onnx refuses such a model as well; skipping here says why without a failure warning.
+    if e.BASELINE is not None:
+        e.log('skipping the ONNX export: a model with a global baseline cannot be exported, because '
+              'the exported network would predict only the residual. Set BASELINE = None to get an export.')
         return
 
     from graph_attention_student.torch.export.onnx_export import export_megan_onnx

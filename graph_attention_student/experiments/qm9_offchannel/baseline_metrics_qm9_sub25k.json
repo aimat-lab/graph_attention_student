@@ -1,0 +1,34 @@
+{
+ "config": {
+  "input": "counts of C, H, N, O, F (hydrogens explicit)",
+  "hidden_layer_sizes": [
+   32,
+   32
+  ],
+  "fit_on": "all drawn molecules except the test set"
+ },
+ "train": {
+  "mlp": {
+   "r2": 0.8851983688390829,
+   "mae": 2.0214930752382463
+  },
+  "linear": {
+   "r2": 0.8662824358163375,
+   "mae": 2.17222530204045
+  },
+  "alpha_std": 8.250594193691565,
+  "residual_std_mlp": 2.7926954430460253
+ },
+ "test": {
+  "mlp": {
+   "r2": 0.8800068792123414,
+   "mae": 2.0471332655302446
+  },
+  "linear": {
+   "r2": 0.8701071307548526,
+   "mae": 2.1692894282398365
+  },
+  "alpha_std": 8.093083593109366,
+  "residual_std_mlp": 2.8005146852192935
+ }
+}

@@ -1,5 +1,115 @@
 # Changelog
 
+## 1.8.0 - 2026-12-21
+
+Version 1.7.0 was never published to PyPI. This release includes everything in it (the ONNX export, below) and
+everything since.
+
+Global Baseline
+
+A model can now be trained on what is left of the target after a small regressor has explained the part that is
+predicted from *named global properties* of the graph, such as its size or composition. The explanation channels
+then show what a graph has beyond those properties. Everything is opt-in; without a baseline nothing changes.
+
+- New `graph_attention_student.torch.baseline.GlobalBaseline`: names of global properties (computed by the dataset's
+  Processing, `visual_graph_datasets >= 0.18`), a scikit-learn style regressor, `fit(graphs_train, graphs_val)`
+  (training graphs only; warns if the validation residuals are clearly larger than the training ones), `predict`,
+  `save` and `load`. Stored as `baseline.json` and `regressor.joblib`.
+- `Megan(baseline=...)` trains on `y - baseline` (one helper, `_targets`, at the four places that read the labels). The
+  prediction methods return the total: `forward_graphs` and `predict_graphs` give the property itself, with
+  `graph_baseline` and `graph_residual` alongside and `predict_graphs(residual=True)` for the learned part.
+- The baseline is saved as two more files inside the checkpoint zip and restored by `Megan.load`, so a checkpoint
+  stays self-contained. Checkpoints without a baseline are unchanged and old ones load as before.
+- `data_from_graph`, `data_list_from_graphs`, `SmilesDataset` and `GraphDataLoader` take `baseline=` and attach
+  `Data.baseline`.
+- The diagnostic report gets a `baseline` block, total and residual metrics side by side, and judges the prediction
+  axis on the residual R2. The scorecard shows the key numbers and the fit warnings.
+- `vgd_torch__megan.py` and `train_model__megan.py` get a `BASELINE` parameter.
+- Not supported yet: `MeganEnsemble` with baselines, classification, several targets.
+- A model with a baseline **cannot be exported to ONNX**. The ONNX graph is the trained network, which predicts only
+  the residual; the baseline is added outside of it. `export_megan_onnx`, `Megan.export_onnx` and `megan export` now
+  raise an `ExportError` that says so, and `train_model__megan.py` skips the export of a run with a `BASELINE` and logs
+  why.
+- **Changed requirement:** `visual_graph_datasets` `>=0.17.0` becomes `>=0.18.0` (the catalogue of global
+  properties), and `scikit-learn` and `joblib` are now direct dependencies.
+
+Explanation Objective: Subset Fidelity and Off-Channel Weight
+
+Two further opt-in terms for the redesigned explanation objective of 1.6.0. Both default to off, so existing
+configurations train as before.
+
+- `fidelity_subset_factor` and `fidelity_subset_fraction`. The fidelity loss checks the direction of a channel as a
+  whole, and a channel can pass that test while single nodes in it pull the other way (on AqSolDB, switching off one
+  node of the positive channel *raised* the prediction for a third of the nodes marked in it). The new term applies
+  the fidelity test to random parts of one randomly drawn channel per graph: the subset is switched off, and the
+  prediction has to move against the channel's direction. For classification the fidelity of the removed part is the
+  fall of the predicted *probability* of the channel's class, not of its raw output: on the raw output the test could
+  be met for free by pushing a class into the range where an evidential loss ignores it (on mutagenicity every
+  molecule was then predicted mutagenic).
+- `off_channel_factor` (default `1.0`, the behaviour of 1.6.0) weights the off-channel exclusivity term of the
+  difference-margin objective. Lowering it permits mass in the second channel; it is meant to be combined with the
+  subset fidelity term, which assigns the nodes to channels.
+- `difference_margin_class_weights` (default `None`, unchanged): one weight per true class for the margin term of
+  the classification objective. `0` removes the demand for a mask of fixed size for a class that is the absence of a
+  pattern, such as non-mutagenic.
+- Wired into the experiments as `FIDELITY_SUBSET_FACTOR`, `FIDELITY_SUBSET_FRACTION` and `OFF_CHANNEL_FACTOR` in
+  `vgd_torch__megan.py` and `train_model__megan.py`, and `DIFFERENCE_MARGIN_CLASS_WEIGHTS` in `vgd_torch__megan.py`.
+  Checkpoints from before load with the defaults.
+
+Graph-Level Input Features and Regression Split
+
+- `Megan(graph_attr_dim=..., graph_attr_mode=...)` takes optional graph-level input features, for example the
+  standardised size of a molecule, read from `graph['graph_attributes']` and attached by `data_list_from_graphs` as
+  `Data.graph_attr`. `'concat'` appends them to the input of the final dense layers, `'offset'` adds a separate
+  additive network of them to the output. They never pass through the node masks, so they are neither explained nor
+  ablated. Default `0`, the original model. Available in `train_model__megan.py` as `GRAPH_ATTR_DIM` and
+  `GRAPH_ATTR_MODE`.
+- `Megan(regression_split=...)` fixes the value at which regression targets are split into the negative and the
+  positive explanation channel (default `None`: each batch's own mean). A float also fixes the regression reference
+  at that value instead of the running mean. For a noisy target combine it with `regression_margin`. A parameter of
+  the model only; the experiments do not expose it yet.
+
+`train_model__megan.py` Catches Up
+
+- The explanation-objective settings of 1.6.0 (`EXPLANATION_OBJECTIVE`, `DIFFERENCE_MARGIN_SCALE`, `SPREAD_FACTOR`,
+  `POLAR_FACTOR`, `RDT_*`) were wired into `vgd_torch__megan.py` only, so setting them in a CSV-based sub-experiment
+  silently did nothing. They now reach the model, each with its off value as the default, and the training metrics
+  grid (`MeganTrainingMetricsCallback`: margin satisfied, mask scale, empty masks, undecided values) is tracked here too.
+
+Behavior Changes
+
+- `train_model__megan.py`: `DO_CLUSTERING` now defaults to `False`. The end-of-training concept clustering is
+  expensive and concept extraction runs afterwards against the saved checkpoint; set it to `True` in a sub-experiment
+  that needs it inline.
+- The default `batch_size` of `forward_graphs` and `leave_one_out_deviations` is now `256` (was `1_000` and
+  `10_000`). The results are identical, but a test split of 10,000 graphs used to be one batch pushed through the
+  network `num_channels + 1` times, which got the process killed without a traceback.
+
+Fixes
+
+- The running mean behind `Megan.regression_reference` weighted each batch by `batch_size / n_samples` before the
+  count was updated and started the count at one, so the first training step set the reference to `batch_size` times
+  the batch mean. On a target whose mean is far from zero the first predictions were off by up to that much, and the
+  resulting gradient inflated Adam's second-moment estimate for many steps. The count now starts at zero, so the
+  reference is the exact mean of all targets seen so far.
+
+Packaging
+
+- The wheel and the source distribution no longer contain the data and analysis scripts of the explanation studies
+  (`experiments/aqsoldb_size`, `tadf_offchannel`, `qm9_offchannel`, `rb_dual_offchannel`, `mutagenicity_offchannel`).
+  They are about 20 MB that no library code reads and had made the wheel 18 MB instead of 3 MB. The experiment files
+  that refer to them run from a repository checkout only.
+
+Experiments and Agent Files
+
+- New in the repository: the QM9, TADF, AqSolDB-size, mutagenicity and `rb_dual_motifs_v2` studies of the explanation
+  objective and of the global baseline, the defog and circuit sub-experiments of `train_model__megan.py`, and
+  `torch/megan_sp.py` with its `pilot_megan_select_predict*` experiments, a prototype of a select-then-predict
+  variant of MEGAN that is not wired into the training pipelines.
+- The `train-megan-model` skill asks about global confounds for regression targets, offers a screening of candidate
+  global properties (`scripts/screen_confounds.py`), and can train on the residual of a baseline. `AGENTS.md` and
+  `GEMINI.md` point other coding agents at it, next to `CLAUDE.md`.
+
 ## 1.7.0 - 2026-10-20
 
 ONNX Export and Browser-Ready Training

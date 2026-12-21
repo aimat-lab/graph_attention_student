@@ -9,7 +9,8 @@ HOW TO USE THIS TEMPLATE
    find `train_model__megan.py` and will fail to start.
 2. Rename it to something dataset-specific, e.g.  train_model__megan__solubility.py
    The filename (minus .py) becomes the experiment namespace and the archive folder name.
-3. Fill in every `# TODO` below.
+3. Fill in every `# TODO` below. For single-target regression, SKILL.md step 1b first asks the
+   user about global confounds; only if they choose a baseline, fill in the GLOBAL BASELINE section.
 4. Smoke test:  set  __TESTING__ = True  then run
        python graph_attention_student/experiments/train_model__megan__<dataset>.py
    The @experiment.testing hook drops it to 3 epochs and only verifies that the data
@@ -112,6 +113,43 @@ OVERSAMPLING_FACTORS: Optional[dict] = None
 LABEL_SMOOTHING: float = 0.0
 
 
+# == GLOBAL BASELINE (single-target regression only; leave None otherwise) ==
+# Ask the user first: SKILL.md step 1b and references/global-confounds.md. With a baseline a small
+# regressor predicts the target from a few named global properties of the molecule, MEGAN is trained
+# on what it leaves over, and the explanation channels mean "below / above what those properties
+# predict" (name them that way in CHANNEL_INFOS). Needs visual_graph_datasets >= 0.18. A baseline model
+# has NO ONNX export (the exporter refuses it, and a run with a BASELINE skips it): set
+# EXPORT_ONNX = False below so that the file says so.
+# :param BASELINE: None trains on the property itself. Otherwise a dict with "properties" (names from
+#   processing.list_global_properties(); scripts/screen_confounds.py prints a suggestion), "regressor"
+#   (an import path) and optionally "regressor_kwargs", "scale", "std_ratio_warn".
+BASELINE: Optional[dict] = None  # TODO only if the user chose a baseline, e.g.:
+# BASELINE = {
+#     'properties': ['molecular_weight', 'count_O'],
+#     'regressor': 'sklearn.linear_model.Ridge',
+#     'regressor_kwargs': {'alpha': 1.0},
+# }
+#
+# With a baseline, start from the redesigned explanation objective (the settings of the validated QM9
+# baseline runs) instead of the IMPORTANCE_OFFSET sweep. Uncomment ALL of these, and also edit above:
+# REGRESSION_MARGIN = 0.1, IMPORTANCE_OFFSET = 1.0, FIDELITY_FACTOR = 0.1. Do not lower RDT_FACTOR.
+# DIFFERENCE_MARGIN_SCALE does not transfer between datasets: sweep 1.0, 2.0, 4.0 and read the last
+# value of margin_met in .../debug/logs/version_0/metrics.csv.
+# EXPLANATION_OBJECTIVE: str = 'difference_margin'
+# DIFFERENCE_MARGIN_SCALE: float = 1.0
+# RDT_FACTOR: float = 1.0
+# RDT_MASK_ONLY: bool = True
+# RDT_USE_RAW: bool = True
+# RDT_WARMUP: float = 0.0
+# RDT_RAMP: float = 0.0
+# RDT_SAMPLES: int = 1
+# POLAR_FACTOR: float = 0.3
+# SPREAD_FACTOR: float = 0.5
+# FIDELITY_SUBSET_FACTOR: float = 5.0
+# FIDELITY_SUBSET_FRACTION: float = 0.15
+# OFF_CHANNEL_FACTOR: float = 0.5
+
+
 # == TRAINING ==
 EPOCHS: int = 150
 BATCH_SIZE: int = 32
@@ -138,7 +176,8 @@ PORTABLE_FEATURES: bool = True
 # :param EXPORT_ONNX: export the trained model into .../debug/onnx_export/ (the ONNX model plus
 #   the manifest, featurization contract and fixtures a consumer needs), ready for a browser or
 #   any non-Python consumer. Needs the "export" extra; without it the run still finishes and logs
-#   a warning. See ONNX_EXPORT.md in the repository root.
+#   a warning. See ONNX_EXPORT.md in the repository root. Set False when BASELINE is used: the export
+#   refuses a model with a baseline (the network alone predicts only the residual).
 EXPORT_ONNX: bool = True
 
 

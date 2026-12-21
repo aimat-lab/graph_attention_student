@@ -1,0 +1,34 @@
+{
+ "config": {
+  "input": "counts of (element, hybridisation, aromatic) per heavy atom and the total H count; MLP with weight decay 1",
+  "hidden_layer_sizes": [
+   64,
+   64
+  ],
+  "fit_on": "all drawn molecules except the test set"
+ },
+ "train": {
+  "mlp": {
+   "r2": 0.9436156408336513,
+   "mae": 1.3632119901359179
+  },
+  "linear": {
+   "r2": 0.938433310885231,
+   "mae": 1.4239324710307744
+  },
+  "alpha_std": 8.250594193691565,
+  "residual_std_mlp": 1.9502338511353012
+ },
+ "test": {
+  "mlp": {
+   "r2": 0.9441743970911678,
+   "mae": 1.3760794502681692
+  },
+  "linear": {
+   "r2": 0.9418503440458771,
+   "mae": 1.4082770911259825
+  },
+  "alpha_std": 8.093083593109366,
+  "residual_std_mlp": 1.899250250596745
+ }
+}

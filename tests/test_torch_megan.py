@@ -226,6 +226,43 @@ def test_megan_regression_explanation_training_works(num_graphs, node_dim, edge_
     trainer.fit(model, train_dataloaders=loader)
     
 
+@pytest.mark.parametrize('num_graphs, node_dim, edge_dim', [
+    (100, 10, 4),
+])
+def test_megan_regression_reference_is_running_mean(num_graphs, node_dim, edge_dim):
+    """
+    For regression, every training step sets the ``regression_reference`` to the mean of all the
+    targets seen so far. This has to hold from the first batch on, including a smaller last batch.
+    """
+    graphs = get_mock_graphs(
+        num=num_graphs,
+        num_node_attributes=node_dim,
+        num_edge_attributes=edge_dim,
+        num_outputs=1,
+    )
+    # Targets far from zero, so that a wrongly weighted first batch cannot go unnoticed
+    for graph in graphs:
+        graph['graph_labels'] = np.random.uniform(2, 4, size=(1, ))
+
+    data_list = data_list_from_graphs(graphs)
+    loader = DataLoader(data_list, batch_size=32, shuffle=False)
+    model = Megan(
+        node_dim=node_dim,
+        edge_dim=edge_dim,
+        units=[32, 32, 32],
+        num_channels=2,
+        importance_factor=0.0,
+        prediction_mode='regression',
+        final_units=[32, 1],
+    )
+
+    targets = []
+    for data in loader:
+        model.training_step(data, 0)
+        targets.append(data.y.view(-1).numpy())
+        assert np.isclose(model.regression_reference.item(), np.mean(np.concatenate(targets)))
+
+
 @pytest.mark.parametrize('num_graphs, node_dim, edge_dim, num_channels', [
     (100, 10, 4, 2),
     (100, 20, 5, 3),
